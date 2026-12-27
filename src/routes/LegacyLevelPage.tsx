@@ -30,7 +30,7 @@ const LEVEL_EVENTS: Record<LegacyLevelId, { bonusKey: string; event: string }> =
 };
 
 const TOAST_KEY = "__toast_next__";
-const DEFAULT_VERSION = "v9 · TEST";
+const DEFAULT_VERSION = "H12";
 
 function storeToast(target: string) {
   try {

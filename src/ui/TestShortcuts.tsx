@@ -9,7 +9,7 @@ export default function TestShortcuts() {
  const navigate = useNavigate();
  const levels = ['otranto','gallipoli','lecce','adriatico','capo','arneo','nardo','messapia','itria'] as const;
  return <details style={{marginTop:'20px',padding:'12px',border:'1px solid #aaa',borderRadius:'10px',textAlign:'left'}}>
-  <summary style={{cursor:'pointer',fontWeight:700}}>{copy.testTools} · v9</summary>
+  <summary style={{cursor:'pointer',fontWeight:700}}>{copy.testTools} · H12</summary>
   <p>{copy.testWarning}</p>
   {levels.map((key,index) => <section key={key} style={{margin:'12px 0'}}>
    <strong>{copy.level} {index+1} · {BONUS_MAPS[key].title}</strong>

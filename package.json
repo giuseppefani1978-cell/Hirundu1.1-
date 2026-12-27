@@ -15,7 +15,8 @@
     "format": "prettier --check \"src/**/*.{js,jsx,ts,tsx,json}\"",
     "typecheck": "tsc --noEmit",
     "ci": "npm run lint && npm run build",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "build:portal": "node ./scripts/run-vite.mjs build --base /hirundu/ --outDir dist-portal/hirundu --emptyOutDir && node ./scripts/portal-entry.mjs"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.9.0",

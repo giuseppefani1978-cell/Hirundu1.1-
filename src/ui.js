@@ -87,7 +87,7 @@ export function updateEnergy(percent) {
 
   el.energySegs.forEach((seg, idx) => {
     const on = ENERGY_SEGMENTS - idx <= full; // on remplit par le bas
-    seg.style.background = on ? '#7ac37a' : '#e5d9a6';
+    seg.style.background = on ? (p <= 20 ? '#ff7258' : p <= 50 ? '#ffd134' : '#8cea3a') : '#112a53';
   });
 
   // Border/couleur d’alerte si faible

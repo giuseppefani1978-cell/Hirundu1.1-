@@ -22,7 +22,7 @@ const SPRITES_SRC = {
   bird:         withBase('assets/aracne .PNG'),      // (oui, il y a un espace dans le nom)
   spider:       withBase('assets/tarantula .PNG'),
   crow:         withBase('assets/crow.PNG'),
-  jelly:        withBase('assets/jellyfish_boss.PNG'),
+  jelly:        withBase('assets/guardian-1.webp'),
   caffe:        withBase('assets/caffeleccese .PNG'),
   rustico:      withBase('assets/rustico.PNG'),
   pasticciotto: withBase('assets/bonus-pasticciotto.PNG')
@@ -45,7 +45,7 @@ const _spriteCache = new Map();
 let _onWin = null;
 let _onLose = null;
 
-function _pickDPR(){ return Math.max(1, Math.min(2, window.devicePixelRatio || 1)); }
+function _pickDPR(){ return Math.max(1, Math.min(1.5, window.devicePixelRatio || 1)); }
 
 // --- Helpers safe-area lus depuis :root (si présents)
 function getSafeInset(pxName) {
@@ -75,12 +75,15 @@ export function computeBattleViewportBottom(W, H, { sideExtra = 0, bottomExtra =
   return { ox, oy, dw, dh };
 }
 
+let viewport = null;
 function _sizeCanvas() {
   if (!_canvas) return;
   // Mesurer la taille réelle affichée (après CSS .mode-battle / fixed / 100dvh)
-  const rect = _canvas.getBoundingClientRect();
-  const cssW = Math.max(1, Math.round(rect.width));
-  const cssH = Math.max(1, Math.round(rect.height));
+  const cssW = Math.max(1, Math.round(window.visualViewport?.width || window.innerWidth));
+  const cssH = Math.max(1, Math.round(window.visualViewport?.height || window.innerHeight));
+  viewport = { ox:0, oy:0, dw:cssW, dh:cssH };
+  _canvas.style.width = cssW+'px';
+  _canvas.style.height = cssH+'px';
   const dpr  = _pickDPR(); // (1..2) chez toi
 
   // Backing store = CSS * DPR (pour un rendu net)
@@ -93,13 +96,16 @@ function _sizeCanvas() {
   // Le CSS (fixed/inset:0) contrôle déjà la taille visible, on ne touche pas style.width/height ici
   _ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-function _onResize() {
-  _sizeCanvas();
-  // double nudge iOS après rotation
-  try {
-    window.scrollTo(0,0);
-    requestAnimationFrame(()=>window.scrollTo(0,0));
-  } catch {}
+let resizeFrame=0;
+function _onResize(){
+  if(resizeFrame)return;
+  // orientationchange, resize and visualViewport may share the same frame.
+  resizeFrame=requestAnimationFrame(()=>{
+    resizeFrame=0;
+    _lastTS=0;
+    _sizeCanvas();
+    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+  });
 }
 
 function _loadSprites({ bossSprite, backdrop } = {}) {
@@ -156,24 +162,19 @@ export function preloadBattleAssets(options = {}) {
 // ---------------------------
 function _loop(ts) {
   _raf = requestAnimationFrame(_loop);
-
-  const now = performance.now();
-  if (!_lastTS) _lastTS = now;
-  const dt = Math.min(0.05, (now - _lastTS) / 1000);
-  _lastTS = now;
-
-  // ticks internes de la battle
-  tickBattle(dt, _ctx);
+  if (document.hidden || document.body.classList.contains('game-paused')) {
+    _lastTS=0;
+    return;
+  }
+  // Use the display timestamp. Split a late frame into bounded simulation
+  // steps, then paint just once. Never catch up a hidden tab or a rotation.
+  const dt = _lastTS ? Math.min(.05,Math.max(0,(ts-_lastTS)/1000)) : 0;
+  _lastTS = ts;
+  const steps=Math.ceil(dt*60-1e-6);
+  for(let i=0;i<steps;i++)tickBattle(dt/steps, _ctx);
 
   // viewport bas-centré, collé au bas de l’écran
-  const rect = _canvas.getBoundingClientRect();
-  const W = Math.max(1, Math.round(rect.width));
-  const H = Math.max(1, Math.round(rect.height));
-  // viewport plein écran sans bandes
-const vp = { ox:0, oy:0, dw:W, dh:H };
-
-  // One render per animation frame. Rendering twice created needless GPU/CPU work.
-  renderBattle(_ctx, vp, _sprites);
+  if (_canvas && _ctx && viewport) renderBattle(_ctx, viewport, _sprites);
 }
 
 // ------------------------------------------------------------------
@@ -278,7 +279,7 @@ export async function startBattleFlow(
   if (generation !== _generation) return;
 
   // sizing + listeners
-  _onResize();
+  _sizeCanvas();
   window.addEventListener('resize', _onResize, { passive:true });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', _onResize, { passive:true });
@@ -292,6 +293,8 @@ export async function startBattleFlow(
 }
 
 export function stopBattleFlow() {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame=0;
   ++_generation;
   window.removeEventListener('orientationchange', _onResize);
   cancelAnimationFrame(_raf); _raf = 0;

@@ -1,3 +1,4 @@
+import { effectsOn, paintWings, wingPose } from './legacy/flightArt.js';
 // src/battle.js
 // ---------------------------------------------------------
 // Mini-jeu "Bataille de Otranto" — paysage + pads tactiles
@@ -7,10 +8,10 @@
 import { LANG } from './i18n.js';
 
 const BATTLE_WORDS = {
-  fr: {attack:'Attaque',special:'Spécial',ready:'PRÊT…',go:'PARTEZ !',dive:'Plongée',dodge:'Esquive',perfect:'ESQUIVE PARFAITE',high:'ATTAQUE HAUTE',low:'ATTAQUE BASSE',aim:'VISÉE',left:'Gauche',right:'Droite',flap:'Battement d’ailes',end:'Fin de la partie',watch:'Attention !',counter:'Maintenant ! Riposte !',hurt:'Touché ! Reprends de l’altitude.',phase:'Le gardien accélère !',strike:'Bien joué !'},
-  it: {attack:'Attacco',special:'Speciale',ready:'PRONTI…',go:'VIA!',dive:'Picchiata',dodge:'Schivata',perfect:'SCHIVATA PERFETTA',high:'ATTACCO ALTO',low:'ATTACCO BASSO',aim:'MIRA',left:'Sinistra',right:'Destra',flap:'Battito d’ali',end:'Fine della partita',watch:'Attenzione!',counter:'Ora! Contrattacca!',hurt:'Colpito! Riprendi quota.',phase:'Il guardiano accelera!',strike:'Ben fatto!'},
-  en: {attack:'Attack',special:'Special',ready:'READY…',go:'GO!',dive:'Dive',dodge:'Dodge',perfect:'PERFECT DODGE',high:'HIGH ATTACK',low:'LOW ATTACK',aim:'AIM',left:'Left',right:'Right',flap:'Wingbeat',end:'End of battle',watch:'Watch out!',counter:'Now! Counterattack!',hurt:'Hit! Gain altitude.',phase:'The guardian speeds up!',strike:'Nice hit!'},
-  es: {attack:'Ataque',special:'Especial',ready:'PREPARADOS…',go:'¡YA!',dive:'Picado',dodge:'Esquiva',perfect:'ESQUIVA PERFECTA',high:'ATAQUE ALTO',low:'ATAQUE BAJO',aim:'APUNTA',left:'Izquierda',right:'Derecha',flap:'Aleteo',end:'Fin de la partida',watch:'¡Atención!',counter:'¡Ahora! ¡Contraataca!',hurt:'¡Golpe! Recupera altura.',phase:'¡El guardián acelera!',strike:'¡Buen golpe!'},
+  fr: {guardian:'Gardien',crow:'Corbeau',attack:'Attaque',special:'Spécial',ready:'PRÊT…',go:'PARTEZ !',dive:'Plongée',dodge:'Esquive',perfect:'ESQUIVE PARFAITE',high:'ATTAQUE HAUTE',low:'ATTAQUE BASSE',aim:'VISÉE',left:'Gauche',right:'Droite',flap:'Battement d’ailes',end:'Fin de la partie',watch:'Attention !',counter:'Maintenant ! Riposte !',hurt:'Touché ! Reprends de l’altitude.',phase:'Le gardien accélère !',strike:'Bien joué !'},
+  it: {guardian:'Guardiano',crow:'Corvo',attack:'Attacco',special:'Speciale',ready:'PRONTI…',go:'VIA!',dive:'Picchiata',dodge:'Schivata',perfect:'SCHIVATA PERFETTA',high:'ATTACCO ALTO',low:'ATTACCO BASSO',aim:'MIRA',left:'Sinistra',right:'Destra',flap:'Battito d’ali',end:'Fine della partita',watch:'Attenzione!',counter:'Ora! Contrattacca!',hurt:'Colpito! Riprendi quota.',phase:'Il guardiano accelera!',strike:'Ben fatto!'},
+  en: {guardian:'Guardian',crow:'Crow',attack:'Attack',special:'Special',ready:'READY…',go:'GO!',dive:'Dive',dodge:'Dodge',perfect:'PERFECT DODGE',high:'HIGH ATTACK',low:'LOW ATTACK',aim:'AIM',left:'Left',right:'Right',flap:'Wingbeat',end:'End of battle',watch:'Watch out!',counter:'Now! Counterattack!',hurt:'Hit! Gain altitude.',phase:'The guardian speeds up!',strike:'Nice hit!'},
+  es: {guardian:'Guardián',crow:'Cuervo',attack:'Ataque',special:'Especial',ready:'PREPARADOS…',go:'¡YA!',dive:'Picado',dodge:'Esquiva',perfect:'ESQUIVA PERFECTA',high:'ATAQUE ALTO',low:'ATAQUE BAJO',aim:'APUNTA',left:'Izquierda',right:'Derecha',flap:'Aleteo',end:'Fin de la partida',watch:'¡Atención!',counter:'¡Ahora! ¡Contraataca!',hurt:'¡Golpe! Recupera altura.',phase:'¡El guardián acelera!',strike:'¡Buen golpe!'},
 };
 
 const BATTLE_COPY = {
@@ -36,9 +37,9 @@ const BTL = {
   FLAP_VY: -560,
   DIVE_VY: 620,
   FLAP_COOLDOWN_MS: 180,
-  H_RESPONSE: 8.5,
-  H_RELEASE: 5.5,
-  V_RESPONSE: 8,
+  H_RESPONSE: 12,
+  H_RELEASE: 10,
+  V_RESPONSE: 10,
   FLIGHT_ASSIST_MS: 210,
   DODGE_RESPONSE: 18,
   BOSS_SAFE_X: 150,
@@ -244,6 +245,7 @@ function __persistUnlocksForFoe(foeType){
 
 function _onBattlePause(event){
   const paused = !!event?.detail?.paused;
+  if (paused) for(const key in state.input) state.input[key]=false;
   try {
     if (paused) state.musicBattle?.pause();
     else if (state.active) state.musicBattle?.play().catch(()=>{});
@@ -387,6 +389,8 @@ export function startBattle(foeType='jelly'){
 
   state.active = true;
   state.foeType = foeType;
+  state.previousDrawHP = 0;
+  state.impactAt = -1000;
   state.victoryDance = false;
   state.flapReadyAt = 0;
   state.dodgeUntil = 0;
@@ -695,22 +699,14 @@ export function tickBattle(dt){
 // Rendu
 // ---------------------------------------------------------
 export function renderBattle(ctx, _view, sprites){
-  const dpr = window.devicePixelRatio || 1;
-  const CANVAS_W = ctx.canvas.width  / dpr;
-  const CANVAS_H = ctx.canvas.height / dpr;
-
-  const vp = _view || { ox:0, oy:0, dw:CANVAS_W, dh:CANVAS_H };
-  const { ox, oy, dw, dh } = vp;
-
-  // letterbox
+  // Backing pixels can use a capped DPR on iOS. Clear the complete physical
+  // surface first, then draw the game in logical viewport units.
+  const dpr = _view?.dw ? ctx.canvas.width/_view.dw : Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+  const { ox, oy, dw, dh } = _view || {ox:0,oy:0,dw:ctx.canvas.width/dpr,dh:ctx.canvas.height/dpr};
   ctx.save();
   ctx.setTransform(1,0,0,1,0,0);
-  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-  ctx.fillStyle = '#0a1420';
-  ctx.fillRect(0, 0, CANVAS_W, oy);
-  ctx.fillRect(0, oy + dh, CANVAS_W, CANVAS_H - (oy + dh));
-  ctx.fillRect(0, oy, ox, dh);
-  ctx.fillRect(ox + dw, oy, CANVAS_W - (ox + dw), dh);
+  ctx.fillStyle = '#00234b';
+  ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
   ctx.restore();
 
   // viewport
@@ -727,12 +723,10 @@ export function renderBattle(ctx, _view, sprites){
   state.lastRenderAt = renderNow;
 
   // Shake hit
-  if (state.shakeT > 0) {
+  if (effectsOn() && state.shakeT > 0) {
     const a = Math.min(1, state.shakeT / BTL.HIT_SHAKE_MAX_S);
-    const mag = 6 * a;
-    const sx = (Math.random()*2 - 1) * mag;
-    const sy = (Math.random()*2 - 1) * mag;
-    ctx.translate(sx, sy);
+    const mag = 2.8 * a;
+    ctx.translate(Math.sin(renderNow*.052)*mag, Math.cos(renderNow*.041)*mag*.7);
   }
 
   // Fond
@@ -743,7 +737,7 @@ export function renderBattle(ctx, _view, sprites){
     const rh = img.naturalHeight * scale;
     const dx = (w - rw) / 2;
     const dy = (h - rh) / 2;
-    ctx.drawImage(img, dx, dy, rw, rh);
+    if (!window.HirunduArena?.(ctx,img,w,h,dpr)) ctx.drawImage(img, dx, dy, rw, rh);
   } else {
     ctx.fillStyle = '#0f1e2d'; ctx.fillRect(0,0,w,h);
     ctx.fillStyle = '#1d3b5a';
@@ -789,31 +783,15 @@ export function renderBattle(ctx, _view, sprites){
     ctx.restore();
   }
   const flightEnergy = Math.min(1, Math.abs(state.player.vx) / BTL.SPEED + Math.abs(state.player.vy) / 900);
-  // More readable wingbeat: ~4 Hz in active flight, calmer while gliding.
-  const flapPeriod = dodgeActive ? 34 : flightEnergy > 0.65 ? 40 : 62;
-  const flap = Math.sin(renderNow / flapPeriod);
-  const wingScaleY = 0.965 + flap * (0.065 + flightEnergy * 0.035);
-  const wingScaleX = 1.018 - flap * (0.022 + flightEnergy * 0.008);
-  const bob = Math.sin(renderNow / 105) * (0.9 + flightEnergy * 1.0);
-
+  const animated = effectsOn();
+  const bob = animated ? Math.sin(renderNow/105)*(0.9+flightEnergy*1.5) : 0;
+  state.beatClock = ((state.beatClock||0)+renderDt*(2.5+flightEnergy*2.6))%1;
   ctx.save();
   ctx.translate(state.player.x + P_W/2, pY + P_H/2 + bob);
   ctx.rotate(tilt);
-
-  // A faint secondary pose during strong beats gives a wing-motion impression
-  // without adding a heavy sprite sheet.
-  if (sprites?.birdImg?.naturalWidth && flightEnergy > 0.18 && Math.abs(flap) > 0.45) {
-    ctx.save();
-    ctx.globalAlpha = 0.10 + 0.07 * flightEnergy;
-    const ghostScaleY = flap > 0 ? 1.07 : 0.90;
-    ctx.scale((state.player.facing < 0 ? -1 : 1) * 1.01, ghostScaleY);
-    ctx.drawImage(sprites.birdImg, -P_W/2 - 2, -P_H/2, P_W, P_H);
-    ctx.restore();
-  }
-
-  ctx.scale((state.player.facing < 0 ? -1 : 1) * wingScaleX, wingScaleY);
-  if (sprites?.birdImg?.naturalWidth) ctx.drawImage(sprites.birdImg, -P_W/2, -P_H/2, P_W, P_H);
-  else { ctx.fillStyle='#e63946'; ctx.fillRect(-P_W/2,-P_H/2,P_W,P_H); }
+  ctx.scale(state.player.facing < 0 ? -1 : 1,1);
+  if (sprites?.birdImg?.naturalWidth) paintWings(ctx,sprites.birdImg,P_W,P_W,wingPose(state.beatClock*1000,1));
+  else {ctx.fillStyle='#ffcb26';ctx.fillRect(-P_W/2,-P_H/2,P_W,P_H);}
   ctx.restore();
 
   // --- Ennemi (size kept independent from the enlarged bird)
@@ -825,9 +803,7 @@ export function renderBattle(ctx, _view, sprites){
   else if (state.foeType === 'crow')    foeImg = sprites?.crowImg;
   else if (state.foeType === 'sputacchina') foeImg = sprites?.sputImg;
 
-  // jelly/crow "face droite" → flip pour viser la gauche ; Sputacchina déjà à gauche
-  const needFlip = (state.foeType === 'jelly' || state.foeType === 'crow');
-
+  // H11 guardians already face the player on the left.
   let foeAlpha = 1, foeScale = 1;
   if (state.foeDeath) { foeAlpha = Math.max(0, state.foeDeath.fade); foeScale = Math.max(0.5, 0.8 + 0.5*foeAlpha); }
   const drawW = Math.round(F_W_BASE * foeScale);
@@ -836,16 +812,35 @@ export function renderBattle(ctx, _view, sprites){
 
   ctx.save();
   ctx.translate(state.foe.x, foeBaseline - drawH + FOE_BASELINE_OFFSET);
-  if (needFlip) ctx.scale(-1, 1);
   ctx.globalAlpha = foeAlpha;
 
   if (!state.foeDeath?.done) {
+    if (animated && !state.foeDeath) {
+      // Small lift for hovering guardians, with the collision anchor unchanged.
+      const lift=['jelly','crow','nacra','sputacchina'].includes(state.foeType)?4:1.6;
+      ctx.translate(0,Math.sin(renderNow*.005)*lift);
+      if (state.foe.hp < state.previousDrawHP) state.impactAt = renderNow;
+      state.previousDrawHP = state.foe.hp;
+      const t=(renderNow-(state.impactAt??-1000))/250;
+      if(t>=0 && t<1){
+        ctx.save();
+        ctx.globalAlpha=1-t;
+        ctx.translate(-drawW*.72,drawH*.52);
+        ctx.strokeStyle='#fff4a8';
+        ctx.lineWidth=4*(1-t);
+        for(let i=0;i<9;i++){
+          ctx.rotate(Math.PI*2/9);
+          ctx.beginPath();ctx.moveTo(16+42*t,0);ctx.lineTo(27+50*t,0);ctx.stroke();
+        }
+        ctx.restore();
+        ctx.translate(6*(1-t),0);
+      }
+    }
     if (foeImg?.naturalWidth) {
-      if (needFlip) ctx.drawImage(foeImg, 0, 0, drawW, drawH);
-      else          ctx.drawImage(foeImg, -drawW, 0, drawW, drawH);
+      ctx.drawImage(foeImg, -drawW, 0, drawW, drawH);
     } else {
-      if (needFlip) { ctx.fillStyle='#2a9d8f'; ctx.fillRect(0, 0, drawW, drawH); }
-      else          { ctx.fillStyle='#2a9d8f'; ctx.fillRect(-drawW, 0, drawW, drawH); }
+      ctx.fillStyle='#2a9d8f';
+      ctx.fillRect(-drawW, 0, drawW, drawH);
     }
   }
   ctx.globalAlpha = 1;
@@ -866,7 +861,11 @@ export function renderBattle(ctx, _view, sprites){
     ctx.font = '900 17px system-ui';
     ctx.textAlign = 'center';
     const label = state.telegraph.pattern === 'high' ? '↓ ' + battleWords.high : state.telegraph.pattern === 'low' ? '↑ ' + battleWords.low : '◎ ' + battleWords.aim;
-    ctx.fillText(label, Math.max(120, state.foe.x - 92), 58);
+    ctx.strokeStyle = '#002554';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 5;
+    ctx.strokeText(label, Math.max(120, state.foe.x - 92), 84);
+    ctx.fillText(label, Math.max(120, state.foe.x - 92), 84);
     ctx.restore();
   }
 
@@ -983,50 +982,50 @@ export function renderBattle(ctx, _view, sprites){
     ?? (state.foeType==='resino' ? 'Resino'
       : state.foeType==='scirocco' ? 'Scirocco'
       : state.foeType==='nacra' ? 'Nacra'
-      : state.foeType==='crow' ? 'Corvo'
+      : state.foeType==='crow' ? battleWords.crow
       : state.foeType==='sputacchina' ? 'Sputacchina'
-      : 'Guardiano');
+      : battleWords.guardian);
   const drawEnergyBar = (x, y, width, label, value, maxValue) => {
     const height = 48;
     const clamped = Math.max(0, Math.min(1, maxValue > 0 ? value / maxValue : 0));
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, 16);
-    ctx.fillStyle = 'rgba(255,253,245,.90)';
+    ctx.fillStyle = '#002855f5';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(15,43,74,.18)';
+    ctx.strokeStyle = '#ffda5f';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    ctx.font = '700 14px ui-monospace,SFMono-Regular,Menlo,monospace';
-    ctx.fillStyle = '#32475a';
+    ctx.font = '16px H11,system-ui';
+    ctx.fillStyle = '#fff7cf';
     ctx.fillText(label, x + 12, y + 18);
 
     ctx.textAlign = 'right';
-    ctx.font = '900 15px ui-monospace,SFMono-Regular,Menlo,monospace';
-    ctx.fillStyle = '#102a43';
+    ctx.font = '17px H11,system-ui';
+    ctx.fillStyle = '#ffdc55';
     ctx.fillText(String(Math.max(0, Math.ceil(value))), x + width - 12, y + 18);
 
     const trackX = x + 12, trackY = y + 27, trackW = width - 24, trackH = 11;
     ctx.beginPath();
     ctx.roundRect(trackX, trackY, trackW, trackH, 6);
-    ctx.fillStyle = 'rgba(15,43,74,.12)';
+    ctx.fillStyle = '#001533';
     ctx.fill();
     if (clamped > 0) {
       ctx.beginPath();
       ctx.roundRect(trackX, trackY, Math.max(trackH, trackW * clamped), trackH, 6);
-      ctx.fillStyle = '#2fbd62';
+      ctx.fillStyle = clamped < .2 ? '#ff5b38' : '#85e336';
       ctx.fill();
     }
     ctx.restore();
   };
 
-  const energyBarW = Math.min(300, Math.max(190, w * 0.34));
+  const energyBarW = Math.min(300, Math.max(122, (w - 302) / 2));
   const energyTop = 12;
   drawEnergyBar(14, energyTop, energyBarW, 'Aracne', state.player.hp, BTL.PLAYER_HP);
-  drawEnergyBar(w - energyBarW - 14, energyTop, energyBarW, bossName, state.foe.hp, state.foeMaxHp || BTL.FOE_HP);
+  drawEnergyBar(w - energyBarW - 14, energyTop, energyBarW - 40, bossName, state.foe.hp, state.foeMaxHp || BTL.FOE_HP);
 
   // Shared HIRUNDU battle inventory: the hunt supplies become visible ammunition.
   const token = REGIONAL_BOSSES[state.foeType]?.token
@@ -1438,14 +1437,28 @@ function _ensureBattleUI(show){
       if (on === true && act === 'spc') state.input.spc = true;
     };
 
+    // Pointer capture keeps attacks independent of the movement thumb.
+    const activePointers=new Map();
+    const release=e=>{
+      const act=activePointers.get(e.pointerId);
+      if(!act)return;
+      activePointers.delete(e.pointerId);
+      if(![...activePointers.values()].includes(act))press(act,false);
+    };
     root.querySelectorAll('.__padbtn').forEach(b=>{
-      const act = b.dataset.act;
-      b.addEventListener('touchstart', e=>{ e.preventDefault(); press(act, true); }, {passive:false});
-      b.addEventListener('touchend',   e=>{ e.preventDefault(); press(act, false); }, {passive:false});
-      b.addEventListener('mousedown',  e=>{ e.preventDefault(); press(act, true); });
-      b.addEventListener('mouseup',    e=>{ e.preventDefault(); press(act, false); });
-      b.addEventListener('mouseleave', ()=>{ press(act, false); });
-      b.addEventListener('click',      e=>{ e.preventDefault(); });
+      const act=b.dataset.act;
+      b.addEventListener('pointerdown',e=>{
+        if(e.button!==0||isGamePaused())return;
+        e.preventDefault();
+        activePointers.set(e.pointerId,act);
+        try{b.setPointerCapture(e.pointerId)}catch{}
+        press(act,true);
+      });
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,release);
+      b.addEventListener('click',e=>{
+        e.preventDefault();
+        if(e.detail===0&&!isGamePaused()){press(act,true);press(act,false)}
+      });
     });
 
     // références UI

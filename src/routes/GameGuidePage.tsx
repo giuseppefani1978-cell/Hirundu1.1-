@@ -25,6 +25,7 @@ function GameFamilyPreview({
       <div className={sceneClass} role="img" aria-label={label}>
         <img
           className="game-guide__preview-map"
+          srcSet={withBase('assets/salento-map.webp')}
           src={withBase('assets/salento-map.PNG')}
           alt=""
           aria-hidden="true"
@@ -52,6 +53,7 @@ function GameFamilyPreview({
       <div className={sceneClass} role="img" aria-label={label}>
         <img
           className="game-guide__preview-map"
+          srcSet={withBase('assets/salento-map.webp')}
           src={withBase('assets/salento-map.PNG')}
           alt=""
           aria-hidden="true"

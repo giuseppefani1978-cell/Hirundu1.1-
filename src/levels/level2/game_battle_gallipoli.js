@@ -24,7 +24,7 @@ const BTL_BG_SRC = withBase('assets/battle_bg_gallipoli.webp');  // 🖼 ton fon
 const SPRITES_SRC = {
   bird:         withBase('assets/aracne .PNG'),
   spider:       withBase('assets/tarantula .PNG'),
-  crow:         withBase('assets/crow.PNG'),
+  crow:         withBase('assets/guardian-2.webp'),
   jelly:        withBase('assets/jellyfish_boss.PNG'),
   caffe:        withBase('assets/caffeleccese .PNG'),
   rustico:      withBase('assets/rustico.PNG'),
@@ -47,7 +47,7 @@ let _sprites = null;
 let _onWin = null;
 let _onLose = null;
 
-function _pickDPR(){ return Math.max(1, Math.min(2, window.devicePixelRatio || 1)); }
+function _pickDPR(){ return Math.max(1, Math.min(1.5, window.devicePixelRatio || 1)); }
 
 // --- Helpers safe-area
 function getSafeInset(pxName) {
@@ -79,11 +79,14 @@ export function computeBattleViewportBottom(W, H, { sideExtra = 0, bottomExtra =
   return { ox, oy, dw, dh };
 }
 
+let viewport = null;
 function _sizeCanvas() {
   if (!_canvas) return;
-  const rect = _canvas.getBoundingClientRect();
-  const cssW = Math.max(1, Math.round(rect.width));
-  const cssH = Math.max(1, Math.round(rect.height));
+  const cssW = Math.max(1, Math.round(window.visualViewport?.width || window.innerWidth));
+  const cssH = Math.max(1, Math.round(window.visualViewport?.height || window.innerHeight));
+  viewport = { ox:0, oy:0, dw:cssW, dh:cssH };
+  _canvas.style.width = cssW+'px';
+  _canvas.style.height = cssH+'px';
   const dpr  = _pickDPR();
 
   const pxW = Math.max(1, Math.floor(cssW * dpr));
@@ -94,17 +97,25 @@ function _sizeCanvas() {
 
   _ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-function _onResize() {
-  _sizeCanvas();
-  try {
-    window.scrollTo(0,0);
-    requestAnimationFrame(()=>window.scrollTo(0,0));
-  } catch {}
+let resizeFrame=0;
+function _onResize(){
+  if(resizeFrame)return;
+  // orientationchange, resize and visualViewport may share the same frame.
+  resizeFrame=requestAnimationFrame(()=>{
+    resizeFrame=0;
+    _lastTS=0;
+    _sizeCanvas();
+    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+  });
 }
 
 // ---------------------------
 // Chargement des sprites
 // ---------------------------
+let preload;
+export function preloadBattleAssets() {
+  return preload ??= _loadSprites();
+}
 function _loadSprites() {
   return new Promise((resolve) => {
     const birdImg         = new Image();
@@ -148,20 +159,18 @@ function _loadSprites() {
 // ---------------------------
 function _loop(ts) {
   _raf = requestAnimationFrame(_loop);
+  if (document.hidden || document.body.classList.contains('game-paused')) {
+    _lastTS=0;
+    return;
+  }
+  // Use the display timestamp. Split a late frame into bounded simulation
+  // steps, then paint just once. Never catch up a hidden tab or a rotation.
+  const dt = _lastTS ? Math.min(.05,Math.max(0,(ts-_lastTS)/1000)) : 0;
+  _lastTS = ts;
+  const steps=Math.ceil(dt*60-1e-6);
+  for(let i=0;i<steps;i++)tickBattle(dt/steps, _ctx);
 
-  const now = performance.now();
-  if (!_lastTS) _lastTS = now;
-  const dt = Math.min(0.05, (now - _lastTS) / 1000);
-  _lastTS = now;
-
-  tickBattle(dt, _ctx);
-
-  const rect = _canvas.getBoundingClientRect();
-  const W = Math.max(1, Math.round(rect.width));
-  const H = Math.max(1, Math.round(rect.height));
-
-  const vp = { ox:0, oy:0, dw:W, dh:H };
-  renderBattle(_ctx, vp, _sprites);
+  if (_canvas && _ctx && viewport) renderBattle(_ctx, viewport, _sprites);
 }
 
 // ------------------------------------------------------------------
@@ -225,10 +234,10 @@ export async function startBattleFlow(
   });
 
   setAmmoRaw(ammo || {});
-  _sprites = await _loadSprites();
+  _sprites = await preloadBattleAssets();
   if (generation !== _generation) return;
 
-  _onResize();
+  _sizeCanvas();
   window.addEventListener('resize', _onResize, { passive:true });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', _onResize, { passive:true });
@@ -243,6 +252,8 @@ export async function startBattleFlow(
 }
 
 export function stopBattleFlow() {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame=0;
   ++_generation;
   window.removeEventListener('orientationchange', _onResize);
   cancelAnimationFrame(_raf); _raf = 0;

@@ -1,3 +1,5 @@
+import { paintCrow, loadWings } from './legacy/flightArt.js';
+import { huntSpace, islandLayer, paintBurst, paintBeacon, paintTreasure } from './legacy/salentoArt.js';
 import { mountClassicExperience, actionSoundsEnabled } from './legacy/classicExperience.js';
 import { copy } from './ui/copy.js';
 import { createLevelSession, setupHuntControls, drawAnimatedBird } from './legacy/levelSession.js';
@@ -38,7 +40,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 // ⚠️ Les noms doivent correspondre exactement aux fichiers dans /assets
 const ASSETS = {
-  MAP_URL:       asset('assets/salento-map.PNG'),
+  MAP_URL:       asset('assets/salento-map.webp'),
   BIRD_URL:      asset('assets/aracne .PNG'),
   TARANTULA_URL: asset('assets/tarantula .PNG'),
   CROW_URL:      asset('assets/crow.PNG'),
@@ -52,10 +54,7 @@ const ASSETS = {
 const UI_CONST = { TOP: 120, BOTTOM: 160, MAP_ZOOM: 1 };
 
 function computeMapViewport(canvasW, canvasH, mapW, mapH){
-  const availW = Math.max(1, canvasW - 24);
-  const top = Math.min(UI_CONST.TOP, canvasH * 0.2);
-  const bottom = Math.min(UI_CONST.BOTTOM, canvasH * 0.25);
-  const availH = Math.max(1, canvasH - bottom - top);
+  const { top, availW, availH } = huntSpace(canvasW, canvasH, 6);
   const baseScale = Math.min(availW / mapW, availH / mapH);
   const scale = baseScale * UI_CONST.MAP_ZOOM;
   const dw = mapW * scale, dh = mapH * scale;
@@ -220,6 +219,8 @@ export function boot(options = {}){
     accentColor: '#f97316',
   });
   renderIntroCopy();
+  // Decode the guardian and the arena in the background during the hunt.
+  void import('./game_battle.js').then(mod=>mod.preloadBattleAssets()).catch(()=>{});
 
   // Charge assets
   mapImg.src    = ASSETS.MAP_URL;
@@ -229,6 +230,9 @@ export function boot(options = {}){
   jellyImg.src  = ASSETS.JELLY_URL;
 
   // ===== Canvas sizing (mobile robuste) =====
+  loadWings();
+  const paintIsland = islandLayer();
+  let burst = null;
   let W = 0, H = 0, dpr = 1;
 
   function resizeCanvasHard() {
@@ -238,13 +242,15 @@ export function boot(options = {}){
     } catch {}
   }
   function resize(){
+    // The battle renderer owns the shared canvas during rotation.
+    if (document.body.classList.contains('mode-battle')) return;
     const vp = window.visualViewport;
     W = Math.round(vp?.width  || window.innerWidth  || document.documentElement.clientWidth  || 360);
     H = Math.round(vp?.height || window.innerHeight || document.documentElement.clientHeight || 640);
 
     dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-    canvas.width  = Math.max(1, Math.floor(W * dpr));
-    canvas.height = Math.max(1, Math.floor(H * dpr));
+    if (canvas.width !== Math.floor(W*dpr)) canvas.width = Math.max(1, Math.floor(W*dpr));
+    if (canvas.height !== Math.floor(H*dpr)) canvas.height = Math.max(1, Math.floor(H*dpr));
     canvas.style.width  = W + 'px';
     canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -291,7 +297,7 @@ export function boot(options = {}){
   };
   session.listen(window, LANGUAGE_EVENT, refreshLanguageUI);
 
-  function queueNextAsk(delayMs = 1200){
+  function queueNextAsk(delayMs = 520){
     if (askTimer) { clearTimeout(askTimer); askTimer = 0; }
     questionReady = false;
     targetEntryReady = false;
@@ -432,12 +438,11 @@ export function boot(options = {}){
 
     const title = won ? copy.won : copy.defeat;
     const baseLines = [
-      `${title}`,
-      `Score: ${total} (Étoiles: +${starsPicked*SCORE.STAR}, Bonus: +${bonusScore}, Coups: ${hits*SCORE.HIT}${won?`, Win: +${SCORE.WIN}`:''})`,
-      `Bonus: ${pickedCounts.pasticciotto||0} Pasticciotto · ${pickedCounts.rustico||0} Rustico · ${pickedCounts.caffe||0} Caffè`,
-      `Temps: ${fmtTime(entry.time)}`,
-      ``,
-      `👉 Consulte le Hall of Fame depuis la page Bonus.`
+      title,
+      `${copy.points} · ${total}`,
+      `${t.hudStars} · ${starsPicked}/10`,
+      `${copy.bonusDetail} · ☕ ${pickedCounts.caffe||0} · 🥟 ${pickedCounts.rustico||0} · 🍩 ${pickedCounts.pasticciotto||0}`,
+      `${copy.hits} · ${hits}   ${copy.time} · ${fmtTime(entry.time)}`
     ];
     ui.showSuccess(baseLines.join('\n'));
     ui.showReplay(true);
@@ -446,19 +451,10 @@ export function boot(options = {}){
       queueLevelTransition({
         targetLevel: 2,
         theme: 'gallipoli',
-        badge: 'Niveau 2',
-        subtitle: 'Nouveau terrain de jeu : Gallipoli',
-        description: 'Traverse la côte ionienne et récolte les 10 soleils pour continuer l\'aventure.',
-        highlight: {
-          title: 'Transition',
-          body: 'Carte BONUS disponible après la chasse.',
-        },
-        footnote: 'Victoire = BONUS + accès Niveau 2',
-        startLabel: '▶︎ Explorer Gallipoli',
         accentColor: '#facc15',
       });
       // Message clair pour la victoire + indication bonus
-      const winExtra = `🌟 BONUS débloqué — utilise le bouton ci-dessous pour l'ouvrir.`;
+      const winExtra = `🌟 ${copy.unlocked}`;
       ui.showSuccess([...baseLines, winExtra].join('\n'));
       // débloque le bonus dans le LS
       console.log('[GAME] finalizeRun: won=true — unlocking Otranto bonus');
@@ -483,7 +479,7 @@ export function boot(options = {}){
 
   // ---------- Game loop (chasse) ----------
   function draw(ts){
-    if(!running || !session.active) return;
+    if(!running || !session.active || mode==='battle_intro' || mode==='battle') return;
     if (document.hidden || isGamePaused()) { lastTS = 0; requestAnimationFrame(draw); return; }
 
     if(ts){
@@ -506,12 +502,12 @@ export function boot(options = {}){
     const mh = mapImg.naturalHeight || 1080;
     const { ox, oy, dw, dh } = computeMapViewport(W, H, mw, mh);
 
-    const ctx2 = canvas.getContext('2d');
+    const ctx2 = ctx;
     ctx2.clearRect(0,0,W,H);
 
     // Fond carte
     if (mapImg.complete && mapImg.naturalWidth){
-      ctx2.drawImage(mapImg, ox, oy, dw, dh);
+      paintIsland(ctx2, mapImg, ox, oy, dw, dh, W, H, dpr);
     } else {
       ctx2.fillStyle = '#bfe2f8';
       ctx2.fillRect(ox, oy, dw || W, dh || (H - UI_CONST.TOP - UI_CONST.BOTTOM));
@@ -523,15 +519,9 @@ export function boot(options = {}){
     for (const p of POIS){
       const x = ox + p.x*dw, y = oy + p.y*dh;
       if (collected.has(p.key)){
-        drawStarfish(ctx2, x, y-20, Math.max(14, Math.min(22, Math.min(W, H)*0.028)));
+        paintTreasure(ctx2, x, y-12, Math.max(14, Math.min(22, Math.min(W, H)*0.028)));
       } else {
-        ctx2.save();
-        ctx2.strokeStyle = '#b04123'; ctx2.lineWidth = 2;
-        ctx2.beginPath();
-        ctx2.moveTo(x-6,y-6); ctx2.lineTo(x+6,y+6);
-        ctx2.moveTo(x-6,y+6); ctx2.lineTo(x+6,y-6);
-        ctx2.stroke();
-        ctx2.restore();
+        paintBeacon(ctx2, x, y, 1);
       }
     }
 
@@ -559,6 +549,7 @@ export function boot(options = {}){
     }
 
     if (mode === 'play') {
+      paintBurst(ctx2, burst, performance.now(), ox, oy, dw, dh);
       drawAnimatedBird(ctx2, birdImg, bx, by, bw, player, performance.now(), sx, sy);
     }
 
@@ -590,9 +581,10 @@ export function boot(options = {}){
           radiusPx: targetRadiusPx,
         });
         if (onTarget){
-          collectLockUntil = now + 900;
+          collectLockUntil = now + 520;
           questionReady = false;
           targetEntryReady = false;
+          burst = {x:p.x, y:p.y, time:now};
           collected.add(p.key);
           ui.updateScore(collected.size, STARS_TARGET);
           ui.renderStars(collected.size, STARS_TARGET);
@@ -608,7 +600,7 @@ export function boot(options = {}){
             // Transition vers l’intro de la bataille
             enterBattleFlow();
           } else {
-            queueNextAsk(1200);
+            queueNextAsk();
           }
         }
       }
@@ -618,39 +610,30 @@ export function boot(options = {}){
       renderWin(ctx2, {ox, oy, dw, dh}, { birdImg, spiderImg }, winFx);
     }
 
-    requestAnimationFrame(draw);
+    if (running) requestAnimationFrame(draw);
   }
 
   // ---------- Battle flow (handoff only) ----------
   function enterBattleFlow(){
     setGameFlowPhase(FLOW_PHASES.BATTLE_INTRO, { level: 1, boss: 'Otranto' });
     mode = 'battle_intro';
+    running = false;
+    ctx.clearRect(0,0,W,H);
+    document.getElementById('tarTop')?.classList.remove('show');
     ui.showTouch(false);
     updatePadAVisibilityForMode(); // cache pendant intro/battle
 
     if (askTimer) { clearTimeout(askTimer); askTimer = 0; }
 
-    // Petit tip dans la bulle, puis intro
-    try {
-      const bdText  = document.getElementById('bdText');
-      const bdTitle = document.getElementById('bdTitle');
-      const tar     = document.getElementById('tarTop');
-      if (bdText && bdTitle && tar) {
-        bdTitle.textContent = 'Tarantula';
-        bdText.textContent  = copy.battleHint;
-        tar.classList.add('show');
-        setTimeout(()=> tar.classList.remove('show'), 2200);
-      }
-    } catch {}
 
 cleanupIntro = startBattleIntro({
   level: 1,
   boss: 'Otranto',
-  bossSprite: withBase('assets/jellyfish_boss.PNG'),
+  bossSprite: withBase('assets/guardian-1.webp'),
   backdrop: withBase('assets/battle_bg_salento.webp'),
   title: `⚔️ ${copy.battle} · Otranto`,
-  subtitle: copy.battleHint,
-  startLabel: copy.fight,
+  subtitle: () => copy.battleHint,
+  startLabel: () => copy.fight,
   ammo: {
     pasticciotto: pickedCounts.pasticciotto | 0,
     rustico:      pickedCounts.rustico      | 0,
@@ -872,6 +855,8 @@ cleanupIntro = startBattleIntro({
   }
 
   function resetGame(){
+    resize();
+    burst = null;
     collected = new Set();
     QUEST = shuffle(POIS);
     currentIdx = 0;
@@ -909,7 +894,7 @@ cleanupIntro = startBattleIntro({
       unlockOtrantoBonus();
       document.dispatchEvent(new Event('otranto:unlocked'));
       ensureBonusQuickLinkInHud();
-      ui.showSuccess('✅ BONUS Otranto débloqué.');
+      ui.showSuccess(`✅ Otranto · ${copy.unlocked}`);
       return;
     }
     if (location.hash === '#bonus-otranto'){
@@ -991,17 +976,7 @@ cleanupIntro = startBattleIntro({
 // ------------------------
 // Rendu utilitaires
 // ------------------------
-function drawStarfish(ctx, cx, cy, R){
-  ctx.save(); ctx.shadowColor='rgba(0,0,0,.2)'; ctx.shadowBlur=6; ctx.shadowOffsetY=3;
-  ctx.beginPath(); const pts=5, inner=R*0.45;
-  for(let i=0;i<pts*2;i++){
-    const ang=(Math.PI/pts)*i - Math.PI/2;
-    const r=(i%2===0)?R:inner;
-    const x=cx+Math.cos(ang)*r, y=cy+Math.sin(ang)*r;
-    if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
-  }
-  ctx.closePath(); ctx.fillStyle='#d26f45'; ctx.strokeStyle='#8c3f28'; ctx.lineWidth=3; ctx.fill(); ctx.stroke(); ctx.restore();
-}
+
 function drawEnemies(ctx, enemies, bounds, sprites){
   const { ox, oy, dw, dh } = bounds;
   const { crowImg, jellyImg } = sprites;
@@ -1029,11 +1004,10 @@ function drawEnemies(ctx, enemies, bounds, sprites){
         }
       }
     } else { // crow
-      const ang = Math.atan2(e.vy, e.vx);
-      ctx.translate(x,y); ctx.rotate(ang);
       if (crowImg.complete && crowImg.naturalWidth){
-        ctx.drawImage(crowImg, -SIZE/2, -SIZE/2, SIZE, SIZE);
+        paintCrow(ctx, crowImg, x, y, SIZE, e, now);
       } else {
+        ctx.translate(x,y);
         ctx.fillStyle='#242424';
         ctx.beginPath(); ctx.moveTo(-20,0); ctx.lineTo(10,-8); ctx.lineTo(10,8); ctx.closePath(); ctx.fill();
         ctx.beginPath(); ctx.ellipse(-6,0,10,6,0,0,Math.PI*2); ctx.fill();

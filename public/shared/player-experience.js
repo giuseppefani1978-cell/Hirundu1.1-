@@ -158,10 +158,12 @@ export function mountPlayerExperience(config) {
     }
   };
   const key = 'hirundu_tutorial_' + config.family + '_v1';
-  const panel = document.createElement('section');
+  const panel = document.createElement('details');
   panel.className = 'hirundu-player-settings';
   panel.innerHTML =
     '<label><input data-ui="effects" type="checkbox"><span data-ui="effectsLabel"></span></label> <label><input data-ui="sound" type="checkbox"><span data-ui="soundLabel"></span></label><button type="button" data-ui="test"></button><p data-ui="audio" role="status"></p><button type="button" data-ui="review"></button><div data-ui="guide"><p data-ui="instruction"></p><button type="button" data-ui="next"></button><button type="button" data-ui="skip"></button></div>';
+  const summary=document.createElement('summary');
+  panel.prepend(summary);
   const el = (name) => panel.querySelector('[data-ui="' + name + '"]');
   const practice = attachPractice({
     host: panel,
@@ -195,6 +197,7 @@ export function mountPlayerExperience(config) {
   };
   const text = () => copy[lang()];
   function labels() {
+    summary.textContent = {fr:'Aide et réglages',it:'Guida e impostazioni',en:'Help and settings',es:'Ayuda y ajustes'}[lang()];
     const c = text(),
       g = guides[config.family]?.[lang()] || [c[3], ...c.slice(7, 10)];
     el('effectsLabel').textContent = c[0];
@@ -351,7 +354,10 @@ export function mountPlayerExperience(config) {
     }
     const host = current.settings ? config.host() : null;
     if (host && panel.parentElement !== host) host.append(panel);
-    panel.hidden = !host;
+    if (panel.hidden !== !host) {
+      panel.hidden = !host;
+      if (!host) panel.open = false;
+    }
     if (document.hidden || !current.playing) {
       if (previous?.playing || (!current.settings && previous?.settings))
         clear();
@@ -362,7 +368,7 @@ export function mountPlayerExperience(config) {
       else if (current.bonus > previous.bonus) emit('bonus', now);
     }
     if (status.textContent && now > expires) clear();
-    if (config.muted() && voices.length) silence();
+    if (voices.length && config.muted()) silence();
     previous = { ...current };
     frame = requestAnimationFrame(update);
   }
