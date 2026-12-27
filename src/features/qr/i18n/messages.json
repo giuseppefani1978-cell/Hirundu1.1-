@@ -775,27 +775,27 @@
   },
   "Commerce référencé ; aucun partenariat ni avantage n’est confirmé.": {
     "fr": "Commerce référencé ; aucun partenariat ni avantage n’est confirmé.",
-    "it": "Esercizio referenziato; nessun partner o vantaggio è confermato.",
-    "en": "Listed business; no partnership or benefit is confirmed.",
-    "es": "Comercio referenciado; no se confirma ningún socio ni ventaja."
+    "it": "Attività in elenco, nessuna collaborazione o agevolazione confermata.",
+    "en": "Listed business. No partnership or benefit confirmed.",
+    "es": "Negocio registrado. Sin acuerdos ni ventajas confirmadas."
   },
   "Scénario de démonstration uniquement ; ce contenu ne constitue ni un partenariat ni une offre réelle.": {
     "fr": "Scénario de démonstration uniquement ; ce contenu ne constitue ni un partenariat ni une offre réelle.",
-    "it": "Solo scenario dimostrativo; questo contenuto non costituisce un partner né un’offerta reale.",
-    "en": "Demo scenario only; this content is neither a partnership nor a real offer.",
-    "es": "Solo escenario de demostración; este contenido no constituye un socio ni una oferta real."
+    "it": "Esempio dimostrativo. Nessuna offerta o collaborazione reale.",
+    "en": "Demonstration only. No actual offer or partnership.",
+    "es": "Solo demostración. Sin oferta ni colaboración real."
   },
   "Non disponible — partenariat non confirmé": {
     "fr": "Non disponible — partenariat non confirmé",
-    "it": "Non disponibile — partner non confermato",
-    "en": "Unavailable — partnership not confirmed",
-    "es": "No disponible — socio no confirmado"
+    "it": "Non disponibile — collaborazione non confermata",
+    "en": "Unavailable — partnership unconfirmed",
+    "es": "No disponible — acuerdo sin confirmar"
   },
   "Code de démonstration": {
     "fr": "Code de démonstration",
-    "it": "Codice dimostrativo",
+    "it": "Codice di prova",
     "en": "Demo code",
-    "es": "Código de demostración"
+    "es": "Código de prueba"
   },
   "Itinéraire": {
     "fr": "Itinéraire",
@@ -820,5 +820,47 @@
     "it": "Torna alle scoperte",
     "en": "Back to discoveries",
     "es": "Volver a los descubrimientos"
+  },
+  "Partenaire confirmé": {
+    "fr": "Partenaire confirmé",
+    "it": "Partner confermato",
+    "en": "Confirmed partner",
+    "es": "Colaborador confirmado"
+  },
+  "Commerce référencé · partenariat non confirmé": {
+    "fr": "Commerce référencé · partenariat non confirmé",
+    "it": "Attività in elenco · collaborazione non confermata",
+    "en": "Listed business · partnership unconfirmed",
+    "es": "Negocio registrado · colaboración sin confirmar"
+  },
+  "Démonstration · aucun partenariat ni avantage réel confirmé": {
+    "fr": "Démonstration · aucun partenariat ni avantage réel confirmé",
+    "it": "Demo · nessuna collaborazione o agevolazione confermata",
+    "en": "Demo · no partnership or benefit confirmed",
+    "es": "Demo · sin acuerdos ni ventajas confirmadas"
+  },
+  "Commerce référencé": {
+    "fr": "Commerce référencé",
+    "it": "Attività in elenco",
+    "en": "Listed business",
+    "es": "Negocio registrado"
+  },
+  "QR de démonstration": {
+    "fr": "QR de démonstration",
+    "it": "QR di prova",
+    "en": "Demo QR",
+    "es": "QR de prueba"
+  },
+  "Tous": {
+    "fr": "Tous",
+    "it": "Tutti",
+    "en": "All",
+    "es": "Todos"
+  },
+  "Catalogue de démonstration. Aucun partenariat ni avantage réel confirmé.": {
+    "fr": "Catalogue de démonstration. Aucun partenariat ni avantage réel confirmé.",
+    "it": "Catalogo dimostrativo. Nessuna collaborazione o agevolazione confermata.",
+    "en": "Demo catalogue. No partnerships or benefits are confirmed.",
+    "es": "Catálogo de demostración. Ningún acuerdo ni beneficio confirmado."
   }
 }

@@ -1,11 +1,11 @@
-import { bt, LANG } from "../i18n/bonusLocale";
+import { bt } from "../i18n/bonusLocale";
 import { copy } from '../../../ui/copy.js';
 import { passportCopy as pc } from '../passport/passportCopy';
 import DiscoveryCard from '../../bonus/DiscoveryCard';
 import PassportCollection from '../../bonus/PassportCollection';
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { Icon, type LatLngExpression, type LatLngTuple } from "leaflet";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { divIcon, type LatLngExpression, type LatLngTuple } from "leaflet";
 import {
   MapContainer,
   TileLayer,
@@ -31,7 +31,8 @@ import {
 } from "../passport/passportStorage";
 import { useBonusProgress } from "../../bonus/useBonusProgress";
 import type { ItineraryStep } from "../../bonus/bonusStorage";
-import tarantulaIconUrl from "../../../assets/tarantula-icon.svg?url";
+import { withBase } from "../../../utils/basePath.js";
+import { DISCOVERY_CARDS } from "../../bonus/discoveryCards";
 import "./RealMap.css";
 
 const RADIUS_KM = 30;
@@ -75,7 +76,7 @@ function openExternalDirections(lat: number, lng: number, label: string): void {
   }
 }
 
-function FitAndRestrict({ lat, lng, radiusKm }: { lat: number; lng: number; radiusKm: number }) {
+function FitAndRestrict({ lat, lng, radiusKm, selected }: { lat: number; lng: number; radiusKm: number; selected?: {lat:number; lng:number} }) {
   const map = useMap();
 
   useEffect(() => {
@@ -103,10 +104,11 @@ function FitAndRestrict({ lat, lng, radiusKm }: { lat: number; lng: number; radi
     try {
       map.fitBounds(bounds, { animate: false, padding: [20, 20] });
       map.setMaxBounds(boundsPad);
+      if (selected) map.setView([selected.lat, selected.lng], 16, {animate:false});
     } catch (error) {
       console.warn("Impossible d’ajuster les limites de la carte", error);
     }
-  }, [lat, lng, radiusKm, map]);
+  }, [lat, lng, radiusKm, map, selected]);
 
   return null;
 }
@@ -117,7 +119,9 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
   const [mapUnavailable, setMapUnavailable] = useState(
     () => typeof navigator !== "undefined" && navigator.onLine === false
   );
-  const key = (id?.toLowerCase() as BonusKey) || "otranto";
+  const city = id?.toLowerCase() as BonusKey;
+  const key: BonusKey = Object.hasOwn(BONUS_MAPS, city) ? city : 'otranto';
+  const focusId = new URLSearchParams(useLocation().search).get('pin');
   const cfg: BonusMapConfig = BONUS_MAPS[key] ?? BONUS_MAPS.otranto;
 
   const pois = useMemo(() => getEnrichedPois(), []);
@@ -132,6 +136,7 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
     return partners.filter((partner) => !associated.has(partner.id));
   }, [partners, relevantPois]);
 
+  const selected = relevantPois.find(p => p.id === focusId) ?? standalonePartners.find(p => p.id === focusId);
   const center: LatLngTuple = [cfg.lat, cfg.lng];
   const radiusKm = cfg.radiusKm ?? RADIUS_KM;
   const inner = circleToPolygon(center[0], center[1], radiusKm);
@@ -154,6 +159,13 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
 
   useEffect(() => {
     if (!passportOnly) markMapConsulted(key);
+    else {
+      const strip = document.querySelector<HTMLElement>('.passport-page__cities');
+      const current = strip?.querySelector<HTMLElement>('[aria-pressed=true]');
+      if (strip && current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+      const page=document.querySelector<HTMLElement>('.passport-page');
+      if (page) page.scrollTop=0;
+    }
   }, [key, passportOnly]);
 
   useEffect(() => {
@@ -171,27 +183,12 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
     navigate("/bonus");
   }, [navigate]);
 
-  const goToMarket = useCallback(() => {
-    navigate(`/poi/${encodeURIComponent(key)}/market`);
-  }, [navigate, key]);
-
-  const handleBack = () => {
-    try {
-      window.dispatchEvent(
-        new CustomEvent("salento:return", { detail: { from: key, target: "bonus" } })
-      );
-    } catch (error) {
-      console.warn("Échec de la notification de retour", error);
-    }
-
-    navigate("/bonus");
-  };
-
   if (passportOnly) return (
     <main className="real-map passport-page" style={{maxWidth:840,margin:'0 auto',padding:20}}>
       <nav className="real-map__actions passport-page__navigation">
         <button className="app-button passport-page__return" onClick={goToBonusHub}>← {copy.bonus}</button>
         <button className="app-button passport-page__trade" onClick={() => navigate('/card-trade')}>⇄ {copy.cardTrade}</button>
+        <div className="passport-page__cities">
         {(['otranto','gallipoli','lecce','adriatico','capo','arneo','nardo','messapia','itria'] as const).map((city) => {
           const step = itinerary.find((item) => item.key === city);
           const completed = Boolean(step?.completed);
@@ -220,12 +217,8 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
             </button>
           );
         })}
+        </div>
       </nav>
-      <DiscoveryCard mapKey={key} earned={Boolean(itinerary.find(step=>step.key===key)?.completed)} passport/>
-      <PassportCollection itinerary={itinerary} passport={readPassportStorage()} onSelect={city=>{
-        navigate(`/passport/${city}`);
-        requestAnimationFrame(()=>document.querySelector('.discovery-keepsake')?.scrollIntoView({block:'start'}));
-      }}/>
       <PassportSalentino
         mapTitle={cfg.title}
         itinerary={itinerary}
@@ -236,27 +229,27 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
         progress={passportProgress}
       />
       <nav className="real-map__actions passport-page__footer-actions">
-        <button className="app-button app-button--dark" onClick={() => navigate('/card-trade')}>⇄ {copy.cardTrade}</button>
+        <button className="app-button app-button--dark" onClick={() => navigate(`/poi/${key}/market`)}>{bt("Marché & Souvenirs")}</button>
         <button className="app-button" onClick={() => navigate(`/poi/${key}/realmap`)}>{copy.maps}</button>
         <button className="app-button app-button--ghost" onClick={() => navigate('/qr')}>{pc.scan}</button>
       </nav>
+      <DiscoveryCard mapKey={key} earned={Boolean(itinerary.find(step=>step.key===key)?.completed)} passport/>
+      <PassportCollection itinerary={itinerary} passport={readPassportStorage()} onSelect={city=>{
+        navigate(`/passport/${city}`);
+        requestAnimationFrame(()=>document.querySelector('.real-map__passport')?.scrollIntoView?.({block:'start'}));
+      }}/>
     </main>
   );
 
   return (
-    <div className="real-map">
-      <nav className="real-map__actions" aria-label={bt("Navigation bonus")}>
-        <button
-          type="button"
-          className="real-map__action-button real-map__action-button--bonus"
-          onClick={goToBonusHub}
-        >🎁 {bt("Voir les bonus")}</button>
-        <button
-          type="button"
-          className="real-map__action-button real-map__action-button--market"
-          onClick={goToMarket}
-        >🛒 {bt("Marché & Souvenirs")}</button>
-      </nav>
+    <div className="real-map h14-map">
+      <header className="h14-banner" style={{backgroundImage:'url("'+withBase('assets/'+DISCOVERY_CARDS[key].image)+'")'}}>
+        <h1><small>{copy.maps}</small>{cfg.title}</h1>
+      </header>
+      {selected && <div className="h14-focused">
+        <strong>{'label' in selected ? selected.label : selected.name}</strong>
+        <button type="button" onClick={()=>navigate('/poi/'+key+'/realmap',{replace:true})}>{bt('Voir la carte')}</button>
+      </div>}
       {mapUnavailable ? (
         <div className="surface-card real-map__network-warning" role="status">
           <strong>{bt("Carte indisponible")}</strong>
@@ -276,7 +269,7 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
       >
         <TileLayer
           attribution="&copy; OpenStreetMap contributors"
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           eventHandlers={{
             tileerror: () => setMapUnavailable(true),
             tileload: () => {
@@ -285,7 +278,7 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
           }}
         />
 
-        <Marker position={center}>
+        <Marker position={center} icon={CITY_ICON} title={cfg.title}>
           <Popup>
             <strong>{cfg.title}</strong>
             <br />
@@ -302,7 +295,7 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
         </Marker>
 
         {relevantPois.map((poi) => (
-          <Marker key={poi.id} position={[poi.lat, poi.lng]} icon={TARANTULA_POI_ICON}>
+          <Marker key={poi.id} position={[poi.lat, poi.lng]} icon={TARANTULA_POI_ICON} title={poi.label}>
             <Popup>
               <div className="real-map__popup">
                 <strong>{poi.label}</strong>
@@ -310,10 +303,10 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
                 {poi.partner ? (
                   <div className="real-map__popup-meta">
                     {getPartnerVerificationStatus(poi.partner) === "confirmed"
-                      ? `Partenaire confirmé · QR : ${poi.partner.qr_id}`
+                      ? bt('Partenaire confirmé')+' · QR '+ poi.partner.qr_id
                       : getPartnerVerificationStatus(poi.partner) === "listed"
-                        ? "Commerce référencé · partenariat non confirmé"
-                        : "Démonstration · aucun partenariat ni avantage réel confirmé"}
+                        ? bt("Commerce référencé · partenariat non confirmé")
+                        : bt("Démonstration · aucun partenariat ni avantage réel confirmé")}
                   </div>
                 ) : null}
                 <button
@@ -329,16 +322,16 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
         ))}
 
         {standalonePartners.map((partner) => (
-          <Marker key={`partner-${partner.id}`} position={[partner.lat, partner.lng]}>
+          <Marker key={`partner-${partner.id}`} position={[partner.lat, partner.lng]} icon={MARKET_ICON} title={partner.name}>
             <Popup>
               <div className="real-map__popup">
                 <strong>{partner.name}</strong>
                 <div className="real-map__popup-meta">
                   {getPartnerVerificationStatus(partner) === "confirmed"
-                    ? `Partenaire confirmé · QR : ${partner.qr_id}`
+                    ? bt('Partenaire confirmé')+' · QR '+ partner.qr_id
                     : getPartnerVerificationStatus(partner) === "listed"
-                      ? "Commerce référencé · partenariat non confirmé"
-                      : "Démonstration · aucun partenariat ni avantage réel confirmé"}
+                      ? bt("Commerce référencé · partenariat non confirmé")
+                      : bt("Démonstration · aucun partenariat ni avantage réel confirmé")}
                 </div>
                 <button
                   type="button"
@@ -352,22 +345,19 @@ export default function RealMap({ passportOnly = false }: { passportOnly?: boole
           </Marker>
         ))}
 
-        <Polygon
+        <Polygon interactive={false}
           positions={polygonWithHole}
           pathOptions={{
-            fillColor: "#ffffff",
-            fillOpacity: 0.92,
-            color: "#ffffff",
-            opacity: 0,
+            fillColor: "#004976",
+            fillOpacity: 0.18,
+            color: "#066394", weight: 2, dashArray:"6 6",
+            opacity: 0.45,
           }}
         />
 
-        <FitAndRestrict lat={center[0]} lng={center[1]} radiusKm={radiusKm} />
+        <FitAndRestrict lat={center[0]} lng={center[1]} radiusKm={radiusKm} selected={selected} />
       </MapContainer>
 
-      <button type="button" className="real-map__back" onClick={() => navigate(`/passport/${key}`)}>
-        📔 {copy.passportOpen}
-      </button>
     </div>
   );
 }
@@ -410,23 +400,25 @@ type PassportLevel = {
 };
 
 const PASSPORT_LEVELS: PassportLevel[] = [
-  { name: pc.tiers[0], threshold: 0 },
-  { name: pc.tiers[1], threshold: 0.15 },
-  { name: pc.tiers[2], threshold: 0.3 },
-  { name: pc.tiers[3], threshold: 0.5 },
-  { name: pc.tiers[4], threshold: 0.7 },
-  { name: pc.tiers[5], threshold: 0.9 },
-  { name: pc.tiers[6], threshold: 1 },
+  { get name() { return pc.tiers[0] }, threshold: 0 },
+  { get name() { return pc.tiers[1] }, threshold: 0.15 },
+  { get name() { return pc.tiers[2] }, threshold: 0.3 },
+  { get name() { return pc.tiers[3] }, threshold: 0.5 },
+  { get name() { return pc.tiers[4] }, threshold: 0.7 },
+  { get name() { return pc.tiers[5] }, threshold: 0.9 },
+  { get name() { return pc.tiers[6] }, threshold: 1 },
 ];
 
-const TARANTULA_POI_ICON = new Icon({
-  iconUrl: tarantulaIconUrl,
-  iconRetinaUrl: tarantulaIconUrl,
-  iconSize: [42, 42],
-  iconAnchor: [21, 40],
-  popupAnchor: [0, -36],
-  className: "real-map__poi-icon",
-});
+function mapPin(kind:"city"|"place"|"market") {
+  return divIcon({
+    className: 'h14-pin h14-pin--'+kind,
+    html: kind==='place' ? '<img alt="" src="'+withBase('assets/tarantula%20.PNG')+'"/>' : kind==='city' ? '★' : '◆',
+    iconSize:[34,34],iconAnchor:[17,38],popupAnchor:[0,-35]
+  });
+}
+const TARANTULA_POI_ICON = mapPin("place");
+const CITY_ICON = mapPin("city");
+const MARKET_ICON = mapPin("market");
 
 function usePassport(mapKey: BonusKey, poiIds: string[]): {
   qrValidated: Set<string>;
@@ -543,7 +535,7 @@ function PassportSalentino({
   return (
     <aside className="real-map__passport" aria-live="polite">
       <header className="real-map__passport-header">
-        <h2 className="real-map__passport-title">📔 Passport Salentino</h2>
+        <h2 className="real-map__passport-title">{pc.title}</h2>
         <p className="real-map__passport-level">
           {pc.level} : <strong>{progress.level.name}</strong>
         </p>
@@ -580,8 +572,8 @@ function PassportSalentino({
         {progress.nextLevel && <p className="real-map__passport-next">{pc.next} : {progress.nextLevel.name} ({progress.pointsToNext})</p>}
       </header>
 
-      <section className="real-map__passport-section">
-        <h3>{pc.steps}</h3>
+      <details className="real-map__passport-section">
+        <summary>{pc.steps}</summary>
         <ul className="real-map__passport-itinerary">
           {itinerary.map((step) => {
             const status = step.completed
@@ -602,10 +594,10 @@ function PassportSalentino({
             );
           })}
         </ul>
-      </section>
+      </details>
 
-      <section className="real-map__passport-section">
-        <h3>{pc.visits}</h3>
+      <details className="real-map__passport-section">
+        <summary>{pc.visits}</summary>
         <p className="real-map__passport-hint">
           {pc.hint} ({progress.qrValidatedPoiCount}/{progress.totalPoiCount})
         </p>
@@ -639,7 +631,7 @@ function PassportSalentino({
             );
           })}
         </ul>
-      </section>
+      </details>
     </aside>
   );
 }

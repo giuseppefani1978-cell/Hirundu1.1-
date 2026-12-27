@@ -1,5 +1,7 @@
-import { bt, LANG } from "../i18n/bonusLocale";
-import { useMemo } from "react";
+import { bt } from "../i18n/bonusLocale";
+import { withBase } from "../../../utils/basePath.js";
+import { DISCOVERY_CARDS } from "../../bonus/discoveryCards";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import QrBadge from "../components/QrBadge";
 import { BONUS_MAPS, type BonusKey } from "../../bonus/bonusData";
@@ -19,18 +21,20 @@ interface MarketEntry {
 }
 
 const CATEGORY_LABELS: Record<PartnerCategory, string> = {
-  monument: bt("Monument"),
-  restaurant: bt("Restaurant"),
-  bar: bt("Bar"),
-  hotel: bt("Hôtel"),
-  shop: bt("Boutique"),
-  beach: bt("Plage"),
+  get monument() { return bt("Monument") },
+  get restaurant() { return bt("Restaurant") },
+  get bar() { return bt("Bar") },
+  get hotel() { return bt("Hôtel") },
+  get shop() { return bt("Boutique") },
+  get beach() { return bt("Plage") },
 };
 
 export default function PoiMarket() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const key = (id?.toLowerCase() as BonusKey) || ("otranto" as BonusKey);
+  const city = id?.toLowerCase() as BonusKey;
+  const key: BonusKey = Object.hasOwn(BONUS_MAPS, city) ? city : 'otranto';
+  const [filter, setFilter] = useState<PartnerCategory | 'all'>('all');
   const cfg = BONUS_MAPS[key] ?? BONUS_MAPS.otranto;
 
   const allPois = useMemo(() => getEnrichedPois(), []);
@@ -47,44 +51,28 @@ export default function PoiMarket() {
       .filter((entry): entry is MarketEntry => Boolean(entry));
   }, [allPois, cfg.partnerIds]);
 
-  const summary = useMemo(() => {
-    if (!entries.length) return null;
-    const categories = new Set(entries.map((entry) => entry.partner.type));
-    return {
-      count: entries.length,
-      categories: Array.from(categories).map((category) => CATEGORY_LABELS[category]),
-    };
-  }, [entries]);
-
-  const goToMap = () => navigate(`/poi/${encodeURIComponent(key)}/realmap`);
-  const goToScanner = () => navigate("/qr");
+  const categories = [...new Set(entries.map(entry=>entry.partner.type))];
+  const visible = filter==='all' || !categories.includes(filter) ? entries : entries.filter(e=>e.partner.type===filter);
+  const goToMap = (pin?:string) => navigate(`/poi/${key}/realmap`+(pin?'?pin='+encodeURIComponent(pin):''));
 
   return (
     <section className="app-section poi-market">
-      <header className="poi-market__header">
-        <div className="poi-market__header-copy">
-          <h1 className="poi-market__title">🛒 {bt("Marché & Souvenirs")} · {cfg.title}</h1>
-          <p className="poi-market__subtitle">{bt("Catalogue de démonstration : aucun commerce, partenariat ni avantage réel n’est confirmé dans cette bêta.")}</p>
-          {summary ? (
-            <p className="poi-market__summary">
-              {bt("Partenaires")} : {summary.count} — {summary.categories.join(", ")}
-            </p>
-          ) : (
-            <p className="poi-market__summary poi-market__summary--empty">{bt("Aucun partenaire n’est encore défini pour cette carte.")}</p>
-          )}
-        </div>
-        <div className="poi-market__header-actions">
-          <button type="button" className="app-button app-button--ghost" onClick={goToScanner}>↩︎ {bt("Retour au scanner")}</button>
-          <button type="button" className="app-button app-button--dark" onClick={goToMap}>🗺️ {bt("Voir la carte")}</button>
-        </div>
+      <header className="h14-banner" style={{backgroundImage:'url("'+withBase('assets/'+DISCOVERY_CARDS[key].image)+'")'}}>
+        <h1 className="poi-market__title"><small>{bt("Marché & Souvenirs")}</small>{cfg.title}</h1>
+        <button type="button" className="app-button" onClick={()=>goToMap()}>{bt("Voir la carte")}</button>
       </header>
+      <p className="poi-market__subtitle">{bt("Catalogue de démonstration. Aucun partenariat ni avantage réel confirmé.")}</p>
+      {entries.length>0 && <div className="h14-filters">
+        <button type="button" aria-pressed={visible===entries} onClick={()=>setFilter('all')}>{bt("Tous")} · {entries.length}</button>
+        {categories.map(category=><button type="button" key={category} aria-pressed={filter===category} onClick={()=>setFilter(category)}>{CATEGORY_LABELS[category]}</button>)}
+      </div>}
 
       {!entries.length ? (
         <div className="surface-card poi-market__empty" role="status">{bt("Aucun partenaire n’est encore défini pour cette carte.")}</div>
       ) : (
         <div className="poi-market__grid">
-          {entries.map((entry) => (
-            <PartnerCard key={entry.partner.id} entry={entry} onOpenMap={goToMap} />
+          {visible.map((entry) => (
+            <PartnerCard key={entry.partner.id} entry={entry} onOpenMap={()=>goToMap(entry.poi?.id??entry.partner.id)} />
           ))}
         </div>
       )}
@@ -112,18 +100,10 @@ function PartnerCard({ entry, onOpenMap }: PartnerCardProps) {
           {getPartnerVerificationStatus(partner) === "confirmed"
             ? partner.qr_id
             : getPartnerVerificationStatus(partner) === "listed"
-              ? "Commerce référencé"
-              : "QR de démonstration"}
+              ? bt("Commerce référencé")
+              : bt("QR de démonstration")}
         </span>
       </header>
-
-      <p className="poi-market__card-description">
-        {getPartnerVerificationStatus(partner) === "confirmed"
-          ? bt(partner.description)
-          : getPartnerVerificationStatus(partner) === "listed"
-            ? bt("Commerce référencé ; aucun partenariat ni avantage n’est confirmé.")
-            : bt("Scénario de démonstration uniquement ; ce contenu ne constitue ni un partenariat ni une offre réelle.")}
-      </p>
 
       <QrBadge
         icon={partner.reward.type === "bonus" ? "🎁" : partner.reward.type === "stars" ? "⭐" : "🏆"}
@@ -131,6 +111,13 @@ function PartnerCard({ entry, onOpenMap }: PartnerCardProps) {
         subtitle={rewardSubtitle(partner.reward)}
         tone={tone}
       />
+      <details className="h14-terms"><summary>{bt("QR à scanner")}</summary><p className="poi-market__card-description">
+        {getPartnerVerificationStatus(partner) === "confirmed"
+          ? bt(partner.description)
+          : getPartnerVerificationStatus(partner) === "listed"
+            ? bt("Commerce référencé ; aucun partenariat ni avantage n’est confirmé.")
+            : bt("Scénario de démonstration uniquement ; ce contenu ne constitue ni un partenariat ni une offre réelle.")}
+      </p>
 
       <dl className="poi-market__details">
         {poi ? (
@@ -153,10 +140,10 @@ function PartnerCard({ entry, onOpenMap }: PartnerCardProps) {
                 : bt("Code de démonstration")}
           </dd>
         </div>
-      </dl>
+      </dl></details>
 
       <div className="poi-market__card-actions">
-        <button type="button" className="app-button app-button--ghost" onClick={onOpenMap}>📍 {bt("Voir sur la carte")}</button>
+        <button type="button" className="app-button app-button--ghost" onClick={onOpenMap}>{bt("Voir sur la carte")} →</button>
       </div>
     </article>
   );

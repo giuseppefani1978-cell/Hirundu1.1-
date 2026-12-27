@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import QRCode from "qrcode";
 import LanguageSelect from "../ui/LanguageSelect";
@@ -29,6 +29,7 @@ import {
   type CardTradeSecurityStatus,
 } from "../features/bonus/cardTrade";
 import { withBase } from "../utils/basePath.js";
+import { TradeScene, TradeDemo, type TradePair } from './TradeScene';
 import "./CardTradePage.css";
 
 const copy = {
@@ -143,8 +144,9 @@ export default function CardTradePage() {
   const location = useLocation();
   const requestedCard = new URLSearchParams(location.search).get("card") as BonusKey | null;
   const language = (LANG in copy ? LANG : "fr") as keyof typeof copy;
-  const t = { ...copy[language], ...uxCopy[language] };
+  const t = useMemo(() => ({ ...copy[language], ...uxCopy[language] }), [language]);
   const labels = originLabels[language] ?? originLabels.fr;
+  const [reward, setReward] = useState<TradePair|null>(null);
   const [inventory, setInventory] = useState(readCardInventory);
   const [mode, setMode] = useState<Mode>("send");
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -175,6 +177,10 @@ export default function CardTradePage() {
       return 0;
     });
   const tradeableCards = cards.filter(([, count]) => count > 1);
+  const requestedFor = (key: BonusKey) => {
+    if (inventory.pending?.card === key && qrCard===key) return inventory.pending.requestedCard;
+    return wantedCard===key ? (Object.keys(BONUS_MAPS) as BonusKey[]).find(other=>other!==key)! : wantedCard;
+  };
   const securityBlocked = securityStatus?.available === false;
 
   const securityMessage = (reason: CardTradeSecurityReason) => {
@@ -235,6 +241,8 @@ export default function CardTradePage() {
           setQr(await QRCode.toDataURL(outgoing.token, { width: 360, margin: 2, errorCorrectionLevel: "L" }));
           setQrKind(outgoing.kind === "confirmation" ? "confirmation" : "offer");
           setQrCard(outgoing.card);
+          const pending=readCardInventory().pending;
+          if (pending?.card===outgoing.card) setWantedCard(pending.requestedCard);
           setQrExpiresAt(outgoing.expiresAt);
           setQrOfferId(outgoing.offerId ?? "");
         } catch {
@@ -248,6 +256,7 @@ export default function CardTradePage() {
           setReceiptQr(await QRCode.toDataURL(receipt.token, { width: 360, margin: 2, errorCorrectionLevel: "L" }));
           setReceiptExpiresAt(receipt.expiresAt);
           setReceiptOfferId(receipt.offerId ?? "");
+          if (!outgoing) setMode("receive");
         } catch {
           setMessage(t.invalid);
         }
@@ -274,6 +283,7 @@ export default function CardTradePage() {
   }, []);
 
   async function makeOffer(card: BonusKey) {
+    setReward(null);
     setWorkingCard(card);
     try {
       const requested = wantedCard === card
@@ -296,6 +306,7 @@ export default function CardTradePage() {
   }
 
   async function processScan(text: string) {
+    setReward(null);
     setScannerOpen(false);
 
     try {
@@ -318,6 +329,8 @@ export default function CardTradePage() {
       setQrExpiresAt(0);
       setQrOfferId("");
       setNow(Date.now());
+      setReceivedCard(result.confirmation.requestedCard);
+      setReward({give:result.confirmation.card,take:result.confirmation.requestedCard});
       setMessage(t.senderDoneAfterReceipt);
       return;
     } catch (error) {
@@ -441,6 +454,17 @@ export default function CardTradePage() {
     }
   }, [now, qrExpiresAt, qrKind, receiptExpiresAt, completionExpiresAt]);
 
+  useEffect(() => {
+    const selector = reward ? '.h14-celebrate' : incoming ? '.card-trade__incoming'
+      : (mode==='send' ? qr : receiptQr || completionOfferId) ? '.card-trade__qr--active' : '';
+    if (!selector) return;
+    const frame = requestAnimationFrame(() => {
+      const node=document.querySelector<HTMLElement>('.card-trade '+selector);
+      node?.scrollIntoView?.({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[qr,receiptQr,completionOfferId,mode,incoming,reward]);
+
   const tabs = useMemo(() => [
     ["send", t.senderTab], ["receive", t.receiverTab],
   ] as const, [t]);
@@ -449,23 +473,20 @@ export default function CardTradePage() {
     <main className="card-trade">
       <div className="card-trade__inner">
         <nav><a href="#/bonus">← {t.back}</a><LanguageSelect /></nav>
-        <header><span>HIRUNDU · CARTES</span><h1>{t.title}</h1><p>{t.intro}</p></header>
-        <div className="card-trade__steps" aria-label={t.protocol}>
-          <div className={`card-trade__step ${mode === "send" ? "is-active" : "is-complete"}`}>
-            <span>1</span><strong>{t.send}</strong>
-          </div>
-          <i aria-hidden="true">→</i>
-          <div className={`card-trade__step ${mode === "receive" ? "is-active" : "is-next"}`}>
-            <span>2</span><strong>{t.receive}</strong>
-          </div>
-        </div>
-        <p className="card-trade__storage-note">🔒 {t.browserStorageWarning}</p>
-        {securityBlocked ? <p className="card-trade__security-block" role="alert">{securityMessage(securityStatus.reason)}</p> : null}
+        <header><span>HIRUNDU</span><h1>{t.title}</h1><p>{t.intro}</p></header>
+        {reward && <div className="h14-celebrate" role="status">
+          <TradeScene {...reward} play/>
+          <strong>{message}</strong>
+          <a href={'#/passport/'+reward.take}>{t.myCards} →</a>
+        </div>}
         <div className="card-trade__tabs">
-          {tabs.map(([id, label]) => <button key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>)}
+          {tabs.map(([id, label]) => <button key={id} aria-pressed={mode === id} onClick={() => {setMode(id);setReward(null);setMessage("")}}>{label}</button>)}
         </div>
+        {!reward && !qr && !receiptQr && !incoming && !completionOfferId && (!tradeableCards.length || new URLSearchParams(location.search).has('demo')) && mode==="send" && <TradeDemo/>}
+        <p className="card-trade__storage-note">{t.browserStorageWarning}</p>
+        {securityBlocked ? <p className="card-trade__security-block" role="alert">{securityMessage(securityStatus.reason)}</p> : null}
         <p className="card-trade__guide">{mode === "send" ? t.senderHelp : t.receiverHelp}</p>
-        {message ? <p className="card-trade__status" role="status">{message}</p> : null}
+        {message && !reward ? <p className="card-trade__status" role="status">{message}</p> : null}
 
         {mode === "send" ? (
           <section>
@@ -478,14 +499,14 @@ export default function CardTradePage() {
                 {renderCard(key, count)}
                 <label className="card-trade__wanted">
                   <strong>{t.chooseWanted}</strong>
-                  <select value={wantedCard === key ? ((Object.keys(BONUS_MAPS) as BonusKey[]).find((candidate) => candidate !== key) ?? "lecce") : wantedCard} onChange={(event) => setWantedCard(event.target.value as BonusKey)}>
+                  <select disabled={!!qr} value={requestedFor(key)} onChange={(event) => setWantedCard(event.target.value as BonusKey)}>
                     {(Object.keys(BONUS_MAPS) as BonusKey[]).filter((candidate) => candidate !== key).map((candidate) => (
                       <option key={candidate} value={candidate}>{BONUS_MAPS[candidate].title}</option>
                     ))}
                   </select>
                 </label>
-                <div className="card-trade__swap-summary"><span>{t.giveLabel}: <strong>{BONUS_MAPS[key].title}</strong></span><span>⇄</span><span>{t.receiveLabel}: <strong>{BONUS_MAPS[wantedCard === key ? ((Object.keys(BONUS_MAPS) as BonusKey[]).find((candidate) => candidate !== key) ?? "lecce") : wantedCard].title}</strong></span></div>
-                <button className="trade-primary card-trade__main-action" disabled={workingCard !== null || securityBlocked || securityStatus === null} onClick={() => void makeOffer(key)}>{workingCard === key ? t.generating : "1. " + t.create}</button>
+                <TradeScene key={requestedFor(key)} give={key} take={requestedFor(key)}/>
+                <button className="trade-primary card-trade__main-action" disabled={!!qr || workingCard !== null || securityBlocked || securityStatus === null} onClick={() => void makeOffer(key)}>{workingCard === key ? t.generating : "1. " + t.create}</button>
                 {qrCard === key ? renderActiveQr() : null}
               </div>
             ))}
@@ -502,7 +523,7 @@ export default function CardTradePage() {
                 <span>⇄</span>
                 <span>{t.giveLabel}: <strong>{BONUS_MAPS[incoming.requestedCard].title}</strong></span>
               </div>
-              {renderCard(incoming.card)}
+              <TradeScene give={incoming.requestedCard} take={incoming.card}/>
               {(inventory.cards[incoming.requestedCard] || 0) >= 2
                 ? <button className="trade-primary card-trade__main-action" disabled={securityBlocked || securityStatus === null} onClick={() => void accept()}>2. {t.acceptTrade}</button>
                 : <p className="card-trade__no-duplicate">🔒 {t.missingWanted}</p>}
@@ -510,12 +531,16 @@ export default function CardTradePage() {
             {receiptQr ? <div className="card-trade__qr card-trade__qr--active"><img src={receiptQr} alt={t.scanReceipt} /><p>{t.receiptStep}</p><button className="trade-primary card-trade__main-action" onClick={() => {
               if (!receiptOfferId) return;
               try {
+                const pair = readCardInventory().receiving[receiptOfferId];
                 const next = finishReceiverAfterReceipt(receiptOfferId);
                 setInventory(next);
                 setReceiptQr("");
                 setReceiptExpiresAt(0);
                 setReceiptOfferId("");
-                setReceivedCard(incoming?.card ?? null);
+                if (pair) {
+                  setReceivedCard(pair.card);
+                  setReward({give:pair.requestedCard,take:pair.card});
+                }
                 setMessage(t.receiverDoneAfterReceipt);
               } catch {
                 setMessage(t.invalid);

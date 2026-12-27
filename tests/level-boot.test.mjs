@@ -34,7 +34,7 @@ for (const language of ['fr','it','en','es']) test(`nine hunts and victory routi
   name:'test-only-battle-outcome', enforce:'post',
   transform(code,id) {
    if(id.endsWith('/src/features/bonus/DiscoveryCard.tsx')) return code.replace(/import \{ useNavigate \} from ['"]react-router-dom['"];/, "import Router from 'react-router-dom'; const {useNavigate}=Router;");
-   if(id.endsWith('/src/features/qr/routes/RealMap.tsx')) return code.replace('import { useNavigate, useParams } from "react-router-dom";', 'import Router from "react-router-dom"; const {useNavigate,useParams}=Router;');
+   if(id.endsWith('/src/features/qr/routes/RealMap.tsx')) return code.replace('import { useLocation, useNavigate, useParams } from "react-router-dom";', 'import Router from "react-router-dom"; const {useLocation,useNavigate,useParams}=Router;');
    if(id.endsWith('/src/battle.js')) return code + '\nexport { _endBattle as finishBattleForTest };';
   }
  }]});
@@ -171,7 +171,9 @@ for (const language of ['fr','it','en','es']) test(`nine hunts and victory routi
   const PassportPage=(await server.ssrLoadModule('/src/features/qr/routes/RealMap.tsx')).default;
   const {passportCopy}=await server.ssrLoadModule('/src/features/qr/passport/passportCopy.ts');
   const markup=renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:['/passport/otranto']},React.createElement(Routes,null,React.createElement(Route,{path:'/passport/:id',element:React.createElement(PassportPage,{passportOnly:true})}))));
-  assert.ok(markup.includes('Passport Salentino'));
+  assert.ok(markup.includes(passportCopy.title));
+  assert.ok(markup.indexOf('real-map__passport-title') < markup.indexOf('discovery-keepsake'));
+  assert.ok(!markup.includes('Passport Salentino'));
   assert.ok(markup.includes(passportCopy.validated),'existing QR stamp appears on passport');
   assert.ok(!markup.includes('leaflet-container'),'passport does not require loading the map');
   assert.deepEqual(passportStore.readPassportStorage().pois.otranto,['poi_castle']);

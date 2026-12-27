@@ -108,6 +108,9 @@ export default function App() {
   // Do not suppress it with sessionStorage: reopening the PWA should start with the intro.
   const [introComplete, setIntroComplete] = useState(false);
 
+  // Direct links into the travel journal or a timed exchange open immediately.
+  const [journalLink] = useState(() => typeof window!=='undefined' &&
+    /^#\/(?:passport|poi|card-trade)(?:[/?]|$)/.test(window.location.hash));
   const [flightReturn] = useState(returningFromFlight);
   useEffect(() => {
     if (!flightReturn && window.location.hash.split("?")[0].length <= 2) {
@@ -136,7 +139,7 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      {!introComplete && !flightReturn ? (
+      {!introComplete && !flightReturn && !journalLink ? (
         <StartupIntro onComplete={completeIntro} />
       ) : (
       <HashRouter /* hash routing = compatible GitHub Pages */>
