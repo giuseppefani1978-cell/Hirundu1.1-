@@ -57,12 +57,23 @@ const run=s=>vm.runInContext(s,sandbox);
   assert.ok(sharedCss.includes('top:clamp(120px,30dvh,190px)'),'battle dialogue is kept below the bonus inventory');
   assert.equal(run('new Set(state.bricks.map(b=>Math.round(b.y))).size'),3,'wall rows occupy three heights');
   assert.equal(run('ids.length'),10);
+  assert.ok(run('FACE < state.ball.y && state.ball.y < Math.min(...state.bricks.map(b=>b.y))'));
+  assert.ok(run('ids.every(id=>pin(id).y > H*.5)'), 'map pins stay in the south');
+  run('launch();step(.01)');
+  assert.ok(run('state.ball.vy > 0'), 'launch down');
+  run('Object.assign(state.ball,{x:300,y:FACE+R+1,vx:0,vy:-400});step(.01)');
+  assert.ok(run('state.ball.vy > 0'), 'return off top paddle');
+  run('Object.assign(state.ball,{x:25,y:H-R-1,vx:0,vy:400});step(.01)');
+  assert.ok(run('state.ball.vy < 0'), 'bounce from south edge');
+  run('Object.assign(state.ball,{x:25,y:-R,vx:0,vy:-400});step(.01)');
+  assert.equal(run('state.mode'),'ready','miss above paddle re-serves');
+  run('start()');
   for(const l of ['fr','en','it','es']){
     run(`lang='${l}';translated()`);
     assert.ok(element('question').textContent.length>15,'translated clue present');
   }
   run('lang="fr";translated();launch()');
-  const y=run('state.ball.y');run('step(.1)');assert.ok(run('state.ball.y')<y,'bird launches');
+  const y=run('state.ball.y');run('step(.1)');assert.ok(run('state.ball.y')>y,'bird launches south');
   run('state.cooldown=0;hitTarget(state.targets.find(t=>t.id!==active()))');
   const wrongBubble=element('question').textContent;
   assert.ok(run('state.speech')>0,'wrong-target feedback is spoken by Tarantula');

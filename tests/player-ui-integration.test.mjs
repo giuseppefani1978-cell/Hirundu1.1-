@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {JSDOM} from 'jsdom';
-// Keep two independent checks. The mechanics below are pinned to H12 (93edcb5).
-// The complete script before the clue-reader adapter is pinned to H13.
-const gameplayHashes={"3":"10f42b1577ecdaf8d136f979d31795dbb4d03b166e1aa3de5af9ad95bc4e5815","4":"1ee4c3309240b123acd738a8855cfab0a59636e0e8b82b07ff68029d4ab175b8","5":"31472e0d7aa0896883b37b0c76c09402765dbd95c74a816d574d43072200b67f","6":"ff463bf2a6a871ddb2af9dc9195e558628d0c42fce13b95794f1cad811a3a6fd","7":"6b18cc88d4794c8df21be8b8abbc4aedc5e8310af7f6516ab9882de59088e363","8":"a9fe7c51398352e48bb0bb368dd8e62c07ad183e618af85747b9b526ce376ca8"};
-const releaseHashes={"3":"03cfc3e6d966f22aef1470fdaa0e9fc673c379d9ff2037fa64df5b1ffd606fd8","4":"212cd98a50d217b1a07c48274a83f00e8338ddfa76b79a3bb9016fea6454d688","5":"00e5229cd2528b2871747b72250a1b9f85009e95cf95cf6a356dd5aa36f58c0e","6":"554a054446738b51ea7cd216c1b75cd9ab36c211ffc32c8082f9d3f3c680f469","7":"3e3f71fd4678d4d28c64a58394605ebabb5579596fe997be3268e8d7727a1758","8":"160edc390723365ed13140e5e3d3098ef94fd4d4f42770bf616636127ab36214"};
+// H14 changes L5 direction and L4/6/8 energy only. Keep both L3/7 pins unchanged.
+const gameplayHashes={"3":"10f42b1577ecdaf8d136f979d31795dbb4d03b166e1aa3de5af9ad95bc4e5815","4":"605cfc48564d53f896afa6f9fe5fe15f2a7419ad675bea2ffd00665c4845c9dd","5":"682761c3592eb9b5608412345c507348da1ddeefe9e0c5d8ebc5ba5a62111ba3","6":"89ed0e605dfeafc7c999b18cf1ee687fb65e76496c286d37471586ef40571b79","7":"6b18cc88d4794c8df21be8b8abbc4aedc5e8310af7f6516ab9882de59088e363","8":"c272cbc3e7f62ae096bf31b60429925117fdec82c84b56ab8ed766989e592022"};
+const releaseHashes={"3":"03cfc3e6d966f22aef1470fdaa0e9fc673c379d9ff2037fa64df5b1ffd606fd8","4":"c7f0a4d9fc1bc11f3310a76573f258fbd9a398bf8b6c3729a57d16e98f4ef319","5":"eacce56a890c3ec56f3b437fd7894c85eede5cb09a2ea70e3d44377aaef64f4e","6":"254809b893f5e5e458545a3b6fd88dd1a5cd9ff704c1a7cf8b259bc6370037d9","7":"3e3f71fd4678d4d28c64a58394605ebabb5579596fe997be3268e8d7727a1758","8":"5d182681fa3487c658c405b773df5e831ca4a8c07a92965ac350c5ab8ac7b77d"};
 function gameplay(code,ark){
   const part=(from,to)=>{
     const start=code.indexOf(from),end=code.indexOf(to,start+from.length);
@@ -30,8 +29,8 @@ for(const id of [3,5,7,4,6,8]){
   const now=readFileSync(file,'utf8');
   const split=now.indexOf('\n// A04: reuse Pause');
   const sha=code=>createHash('sha256').update(code).digest('hex');
-  assert.equal(sha(gameplay(now,family==='arkanoid')),gameplayHashes[id],'H12 hunt movement, collisions, rewards and battle handoff');
-  assert.equal(sha(now.slice(0,split)),releaseHashes[id],'H13 standalone level, including controls and graphics');
+  assert.equal(sha(gameplay(now,family==='arkanoid')),gameplayHashes[id],'H14 hunt movement, collisions, rewards and battle handoff');
+  assert.equal(sha(now.slice(0,split)),releaseHashes[id],'H14 standalone level, including controls and graphics');
   const adapter=now.slice(split);
   let paused=0;
   const state={mode:family==='arkanoid'?'flying':'playing'};
