@@ -156,7 +156,7 @@ export function prepareLevelIntro(config) {
   }
   if (descriptionEl) {
     descriptionEl.textContent = finalDescription;
-    descriptionEl.hidden = !finalDescription;
+    descriptionEl.hidden = !finalDescription || finalHighlight?.body === finalDescription;
   }
 
   renderHighlight(highlightEl, finalHighlight);

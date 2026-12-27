@@ -1,3 +1,4 @@
+import { paintIsland, paintBeacon, paintTreasure } from '../../legacy/salentoArt.js';
 import { mountClassicExperience, actionSoundsEnabled } from '../../legacy/classicExperience.js';
 import { copy } from '../../ui/copy.js';
 import { createLevelSession, setupHuntControls, drawAnimatedBird } from '../../legacy/levelSession.js';
@@ -40,7 +41,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 // ⚠️ Les noms doivent correspondre exactement aux fichiers dans /assets
 const ASSETS = {
-  MAP_URL:       asset('assets/salento-map.PNG'),
+  MAP_URL:       asset('assets/salento-map.webp'),
   BIRD_URL:      asset('assets/aracne .PNG'),
   TARANTULA_URL: asset('assets/tarantula .PNG'),
   CROW_URL:      asset('assets/crow.PNG'),
@@ -479,7 +480,7 @@ export function boot(options = {}){
 
     // Fond carte
     if (mapImg.complete && mapImg.naturalWidth){
-      ctx2.drawImage(mapImg, ox, oy, dw, dh);
+      paintIsland(ctx2, mapImg, ox, oy, dw, dh, W, H);
     } else {
       ctx2.fillStyle = '#bfe2f8';
       ctx2.fillRect(ox, oy, dw || W, dh || (H - UI_CONST.TOP - UI_CONST.BOTTOM));
@@ -491,15 +492,9 @@ export function boot(options = {}){
     for (const p of POIS){
       const x = ox + p.x*dw, y = oy + p.y*dh;
       if (collected.has(p.key)){
-        drawSun(ctx2, x, y-20, Math.max(14, Math.min(22, Math.min(W, H)*0.028)));
+        paintTreasure(ctx2, x, y-12, Math.max(14, Math.min(22, Math.min(W, H)*0.028)), 8);
       } else {
-        ctx2.save();
-        ctx2.strokeStyle = '#b04123'; ctx2.lineWidth = 2;
-        ctx2.beginPath();
-        ctx2.moveTo(x-6,y-6); ctx2.lineTo(x+6,y+6);
-        ctx2.moveTo(x-6,y+6); ctx2.lineTo(x+6,y-6);
-        ctx2.stroke();
-        ctx2.restore();
+        paintBeacon(ctx2, x, y, 1);
       }
     }
 
@@ -613,7 +608,7 @@ export function boot(options = {}){
     cleanupIntro = startBattleIntro({
       level: 2,
       boss: 'Gallipoli',
-      bossSprite: withBase('assets/crow.PNG'),
+      bossSprite: withBase('assets/guardian-2.webp'),
       backdrop: withBase('assets/battle_bg_gallipoli.webp'),
       title: `⚔️ ${copy.battle} · Gallipoli`,
       subtitle: copy.battleHint,
@@ -960,36 +955,7 @@ onProceed: async () => {
 // ------------------------
 // Rendu utilitaires
 // ------------------------
-function drawSun(ctx, cx, cy, R){
-  ctx.save();
-  ctx.shadowColor='rgba(0,0,0,.18)'; ctx.shadowBlur=4; ctx.shadowOffsetY=2;
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, R*0.55, 0, Math.PI*2);
-  ctx.fillStyle='#ffd34d';
-  ctx.fill();
-
-  const rays = 12;
-  for (let i=0;i<rays;i++){
-    const a = (i/rays)*Math.PI*2;
-    const r1 = R*0.7, r2 = R*1.05;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a)*r1, cy + Math.sin(a)*r1);
-    ctx.lineTo(cx + Math.cos(a)*r2, cy + Math.sin(a)*r2);
-    ctx.strokeStyle='#ffb300';
-    ctx.lineWidth = Math.max(2, R*0.12);
-    ctx.lineCap = 'round';
-    ctx.stroke();
-  }
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, R*0.55, 0, Math.PI*2);
-  ctx.strokeStyle='#e09a00';
-  ctx.lineWidth=Math.max(1.5, R*0.12);
-  ctx.stroke();
-
-  ctx.restore();
-}
 
 function drawStarfish(ctx, cx, cy, R){
   ctx.save(); ctx.shadowColor='rgba(0,0,0,.2)'; ctx.shadowBlur=6; ctx.shadowOffsetY=3;

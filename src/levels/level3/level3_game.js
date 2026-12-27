@@ -1,3 +1,4 @@
+import { paintIsland, paintBeacon } from '../../legacy/salentoArt.js';
 import { mountClassicExperience, actionSoundsEnabled } from '../../legacy/classicExperience.js';
 import { bootReboundLevel3 } from './reboundLevel3.js';
 import { copy } from '../../ui/copy.js';
@@ -38,7 +39,7 @@ const INVENTORY_LABEL = (t.level3?.hudLabel || 'Feuilles');
 
 // ⚠️ PATCH: retirer les espaces des noms de fichiers (et renommer les fichiers dans /assets)
 const ASSETS = {
-  MAP_URL:            asset('assets/salento-map.PNG'),
+  MAP_URL:            asset('assets/salento-map.webp'),
   BIRD_URL:           asset('assets/aracne .PNG'),           // PATCH
   TARANTULA_URL:      asset('assets/tarantula .PNG'),        // PATCH
   CROW_URL:           asset('assets/crow.PNG'),
@@ -530,7 +531,7 @@ export function boot(options = {}){
 
     // Fond carte
     if (mapImg.complete && mapImg.naturalWidth){
-      ctx2.drawImage(mapImg, ox, oy, dw, dh);
+      paintIsland(ctx2, mapImg, ox, oy, dw, dh, W, H);
     } else {
       ctx2.fillStyle = '#bfe2f8';
       ctx2.fillRect(ox, oy, dw || W, dh || (H - UI_CONST.TOP - UI_CONST.BOTTOM));
@@ -556,13 +557,7 @@ export function boot(options = {}){
         }
         else drawLeaf(ctx2, x, y-20, Math.max(14, Math.min(22, Math.min(W, H)*0.028)));
       } else {
-        ctx2.save();
-        ctx2.strokeStyle = '#0a7a3c'; ctx2.lineWidth = 2;
-        ctx2.beginPath();
-        ctx2.moveTo(x-6,y-6); ctx2.lineTo(x+6,y+6);
-        ctx2.moveTo(x-6,y+6); ctx2.lineTo(x+6,y-6);
-        ctx2.stroke();
-        ctx2.restore();
+        paintBeacon(ctx2, x, y, .78);
       }
       ctx2.restore();
     }
@@ -676,7 +671,7 @@ export function boot(options = {}){
     cleanupIntro = startBattleIntro({
       level: levelId,
       boss: regional?.bossName || 'Lecce',
-      bossSprite: regional?.bossSprite || withBase('assets/sputacchina_boss.png'),
+      bossSprite: regional?.bossSprite || withBase('assets/guardian-3.webp'),
       backdrop: regional?.backdrop || withBase('assets/battle_bg_lecce.webp'),
       title: `⚔️ ${copy.battle} · ${regional?.bossName || 'Lecce'}`,
       collectibleLabel: regional ? inventoryLabel : undefined,

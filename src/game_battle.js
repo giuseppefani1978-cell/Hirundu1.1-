@@ -22,7 +22,7 @@ const SPRITES_SRC = {
   bird:         withBase('assets/aracne .PNG'),      // (oui, il y a un espace dans le nom)
   spider:       withBase('assets/tarantula .PNG'),
   crow:         withBase('assets/crow.PNG'),
-  jelly:        withBase('assets/jellyfish_boss.PNG'),
+  jelly:        withBase('assets/guardian-1.webp'),
   caffe:        withBase('assets/caffeleccese .PNG'),
   rustico:      withBase('assets/rustico.PNG'),
   pasticciotto: withBase('assets/bonus-pasticciotto.PNG')

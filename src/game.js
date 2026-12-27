@@ -1,3 +1,4 @@
+import { paintIsland, paintBeacon, paintTreasure } from './legacy/salentoArt.js';
 import { mountClassicExperience, actionSoundsEnabled } from './legacy/classicExperience.js';
 import { copy } from './ui/copy.js';
 import { createLevelSession, setupHuntControls, drawAnimatedBird } from './legacy/levelSession.js';
@@ -38,7 +39,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 // ⚠️ Les noms doivent correspondre exactement aux fichiers dans /assets
 const ASSETS = {
-  MAP_URL:       asset('assets/salento-map.PNG'),
+  MAP_URL:       asset('assets/salento-map.webp'),
   BIRD_URL:      asset('assets/aracne .PNG'),
   TARANTULA_URL: asset('assets/tarantula .PNG'),
   CROW_URL:      asset('assets/crow.PNG'),
@@ -511,7 +512,7 @@ export function boot(options = {}){
 
     // Fond carte
     if (mapImg.complete && mapImg.naturalWidth){
-      ctx2.drawImage(mapImg, ox, oy, dw, dh);
+      paintIsland(ctx2, mapImg, ox, oy, dw, dh, W, H);
     } else {
       ctx2.fillStyle = '#bfe2f8';
       ctx2.fillRect(ox, oy, dw || W, dh || (H - UI_CONST.TOP - UI_CONST.BOTTOM));
@@ -523,15 +524,9 @@ export function boot(options = {}){
     for (const p of POIS){
       const x = ox + p.x*dw, y = oy + p.y*dh;
       if (collected.has(p.key)){
-        drawStarfish(ctx2, x, y-20, Math.max(14, Math.min(22, Math.min(W, H)*0.028)));
+        paintTreasure(ctx2, x, y-12, Math.max(14, Math.min(22, Math.min(W, H)*0.028)));
       } else {
-        ctx2.save();
-        ctx2.strokeStyle = '#b04123'; ctx2.lineWidth = 2;
-        ctx2.beginPath();
-        ctx2.moveTo(x-6,y-6); ctx2.lineTo(x+6,y+6);
-        ctx2.moveTo(x-6,y+6); ctx2.lineTo(x+6,y-6);
-        ctx2.stroke();
-        ctx2.restore();
+        paintBeacon(ctx2, x, y, 1);
       }
     }
 
@@ -646,7 +641,7 @@ export function boot(options = {}){
 cleanupIntro = startBattleIntro({
   level: 1,
   boss: 'Otranto',
-  bossSprite: withBase('assets/jellyfish_boss.PNG'),
+  bossSprite: withBase('assets/guardian-1.webp'),
   backdrop: withBase('assets/battle_bg_salento.webp'),
   title: `⚔️ ${copy.battle} · Otranto`,
   subtitle: copy.battleHint,
@@ -991,17 +986,7 @@ cleanupIntro = startBattleIntro({
 // ------------------------
 // Rendu utilitaires
 // ------------------------
-function drawStarfish(ctx, cx, cy, R){
-  ctx.save(); ctx.shadowColor='rgba(0,0,0,.2)'; ctx.shadowBlur=6; ctx.shadowOffsetY=3;
-  ctx.beginPath(); const pts=5, inner=R*0.45;
-  for(let i=0;i<pts*2;i++){
-    const ang=(Math.PI/pts)*i - Math.PI/2;
-    const r=(i%2===0)?R:inner;
-    const x=cx+Math.cos(ang)*r, y=cy+Math.sin(ang)*r;
-    if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
-  }
-  ctx.closePath(); ctx.fillStyle='#d26f45'; ctx.strokeStyle='#8c3f28'; ctx.lineWidth=3; ctx.fill(); ctx.stroke(); ctx.restore();
-}
+
 function drawEnemies(ctx, enemies, bounds, sprites){
   const { ox, oy, dw, dh } = bounds;
   const { crowImg, jellyImg } = sprites;

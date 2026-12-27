@@ -21,7 +21,7 @@
       // retry once from the canonical GitHub Pages root with a cache-busting query.
       (() => {
         const RECOVERY_KEY = "hirundu_boot_recovery_20260919";
-        const BASE = "/Hirundu1.1-/";
+        const BASE = "%BASE_URL%";
 
         const showRecovery = () => {
           const root = document.getElementById("root");
@@ -88,7 +88,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="./favicon-48x48.png" />
   <link rel="stylesheet" href="%BASE_URL%shared/player-ui.css?v=a34-1">
-</head>
+  <link rel="stylesheet" href="%BASE_URL%shared/h11.css">
+  </head>
 
   <body>
     <div id="root"></div>

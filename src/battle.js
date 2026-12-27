@@ -825,9 +825,7 @@ export function renderBattle(ctx, _view, sprites){
   else if (state.foeType === 'crow')    foeImg = sprites?.crowImg;
   else if (state.foeType === 'sputacchina') foeImg = sprites?.sputImg;
 
-  // jelly/crow "face droite" → flip pour viser la gauche ; Sputacchina déjà à gauche
-  const needFlip = (state.foeType === 'jelly' || state.foeType === 'crow');
-
+  // H11 guardians already face the player on the left.
   let foeAlpha = 1, foeScale = 1;
   if (state.foeDeath) { foeAlpha = Math.max(0, state.foeDeath.fade); foeScale = Math.max(0.5, 0.8 + 0.5*foeAlpha); }
   const drawW = Math.round(F_W_BASE * foeScale);
@@ -836,16 +834,14 @@ export function renderBattle(ctx, _view, sprites){
 
   ctx.save();
   ctx.translate(state.foe.x, foeBaseline - drawH + FOE_BASELINE_OFFSET);
-  if (needFlip) ctx.scale(-1, 1);
   ctx.globalAlpha = foeAlpha;
 
   if (!state.foeDeath?.done) {
     if (foeImg?.naturalWidth) {
-      if (needFlip) ctx.drawImage(foeImg, 0, 0, drawW, drawH);
-      else          ctx.drawImage(foeImg, -drawW, 0, drawW, drawH);
+      ctx.drawImage(foeImg, -drawW, 0, drawW, drawH);
     } else {
-      if (needFlip) { ctx.fillStyle='#2a9d8f'; ctx.fillRect(0, 0, drawW, drawH); }
-      else          { ctx.fillStyle='#2a9d8f'; ctx.fillRect(-drawW, 0, drawW, drawH); }
+      ctx.fillStyle='#2a9d8f';
+      ctx.fillRect(-drawW, 0, drawW, drawH);
     }
   }
   ctx.globalAlpha = 1;
@@ -866,7 +862,11 @@ export function renderBattle(ctx, _view, sprites){
     ctx.font = '900 17px system-ui';
     ctx.textAlign = 'center';
     const label = state.telegraph.pattern === 'high' ? '↓ ' + battleWords.high : state.telegraph.pattern === 'low' ? '↑ ' + battleWords.low : '◎ ' + battleWords.aim;
-    ctx.fillText(label, Math.max(120, state.foe.x - 92), 58);
+    ctx.strokeStyle = '#002554';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 5;
+    ctx.strokeText(label, Math.max(120, state.foe.x - 92), 84);
+    ctx.fillText(label, Math.max(120, state.foe.x - 92), 84);
     ctx.restore();
   }
 
@@ -992,41 +992,41 @@ export function renderBattle(ctx, _view, sprites){
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, 16);
-    ctx.fillStyle = 'rgba(255,253,245,.90)';
+    ctx.fillStyle = '#002855f5';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(15,43,74,.18)';
+    ctx.strokeStyle = '#ffda5f';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    ctx.font = '700 14px ui-monospace,SFMono-Regular,Menlo,monospace';
-    ctx.fillStyle = '#32475a';
+    ctx.font = '16px H11,system-ui';
+    ctx.fillStyle = '#fff7cf';
     ctx.fillText(label, x + 12, y + 18);
 
     ctx.textAlign = 'right';
-    ctx.font = '900 15px ui-monospace,SFMono-Regular,Menlo,monospace';
-    ctx.fillStyle = '#102a43';
+    ctx.font = '17px H11,system-ui';
+    ctx.fillStyle = '#ffdc55';
     ctx.fillText(String(Math.max(0, Math.ceil(value))), x + width - 12, y + 18);
 
     const trackX = x + 12, trackY = y + 27, trackW = width - 24, trackH = 11;
     ctx.beginPath();
     ctx.roundRect(trackX, trackY, trackW, trackH, 6);
-    ctx.fillStyle = 'rgba(15,43,74,.12)';
+    ctx.fillStyle = '#001533';
     ctx.fill();
     if (clamped > 0) {
       ctx.beginPath();
       ctx.roundRect(trackX, trackY, Math.max(trackH, trackW * clamped), trackH, 6);
-      ctx.fillStyle = '#2fbd62';
+      ctx.fillStyle = clamped < .2 ? '#ff5b38' : '#85e336';
       ctx.fill();
     }
     ctx.restore();
   };
 
-  const energyBarW = Math.min(300, Math.max(190, w * 0.34));
+  const energyBarW = Math.min(300, Math.max(122, (w - 302) / 2));
   const energyTop = 12;
   drawEnergyBar(14, energyTop, energyBarW, 'Aracne', state.player.hp, BTL.PLAYER_HP);
-  drawEnergyBar(w - energyBarW - 14, energyTop, energyBarW, bossName, state.foe.hp, state.foeMaxHp || BTL.FOE_HP);
+  drawEnergyBar(w - energyBarW - 14, energyTop, energyBarW - 40, bossName, state.foe.hp, state.foeMaxHp || BTL.FOE_HP);
 
   // Shared HIRUNDU battle inventory: the hunt supplies become visible ammunition.
   const token = REGIONAL_BOSSES[state.foeType]?.token

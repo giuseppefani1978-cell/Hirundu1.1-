@@ -46,15 +46,15 @@ export async function bootLegacyLevel(
 }
 
 const LEVEL_PRELOAD_ASSETS: Partial<Record<LegacyLevelId, string[]>> = {
-  1: ["assets/salento-map.PNG","assets/jellyfish_boss.PNG","assets/battle_bg_salento.PNG"],
-  2: ["assets/salento-map.PNG","assets/crow.PNG","assets/battle_bg_gallipoli.png"],
-  3: ["assets/salento-map.PNG","assets/sputacchina_boss.png","assets/battle_bg_lecce.png"],
-  4: ["assets/salento-map.PNG","assets/boss-4.svg","assets/battle_bg_acaya.png"],
-  5: ["assets/salento-map.PNG","assets/boss-5.svg","assets/battle_bg_leuca.png"],
-  6: ["assets/salento-map.PNG","assets/boss-6.svg","assets/battle_bg_copertino.png"],
-  7: ["assets/salento-map.PNG","assets/boss-8.svg","assets/battle_bg_nardo.png"],
-  8: ["assets/salento-map.PNG","assets/boss-9.svg","assets/battle_bg_messapia.png"],
-  9: ["assets/salento-map.PNG","assets/boss-8.svg","assets/battle_bg_ostuni.png"],
+  1: ["assets/salento-map.webp", "assets/guardian-1.webp", "assets/battle_bg_salento.webp"],
+  2: ["assets/salento-map.webp", "assets/guardian-2.webp", "assets/battle_bg_gallipoli.webp"],
+  3: ["assets/salento-map.PNG", "assets/sputacchina_boss.png", "assets/battle_bg_lecce.png"],
+  4: ["level4-flight/coast.webp", "assets/guardian-4.webp", "assets/battle_bg_acaya.webp"],
+  5: ["assets/salento-map.PNG", "assets/boss-5.svg", "assets/battle_bg_leuca.webp"],
+  6: ["level6-flight/coast.webp", "assets/guardian-6.webp", "assets/battle_bg_copertino.webp"],
+  7: ["assets/salento-map.PNG", "assets/boss-8.svg", "assets/battle_bg_nardo.webp"],
+  8: ["level8-flight/coast.webp", "assets/guardian-8.webp", "assets/battle_bg_messapia.webp"],
+  9: ["assets/salento-map.webp", "assets/guardian-9.webp", "assets/battle_bg_ostuni.webp"],
 };
 
 function preloadAsset(path: string): void {

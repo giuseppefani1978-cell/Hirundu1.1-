@@ -24,7 +24,7 @@ const BTL_BG_SRC = withBase('assets/battle_bg_gallipoli.webp');  // 🖼 ton fon
 const SPRITES_SRC = {
   bird:         withBase('assets/aracne .PNG'),
   spider:       withBase('assets/tarantula .PNG'),
-  crow:         withBase('assets/crow.PNG'),
+  crow:         withBase('assets/guardian-2.webp'),
   jelly:        withBase('assets/jellyfish_boss.PNG'),
   caffe:        withBase('assets/caffeleccese .PNG'),
   rustico:      withBase('assets/rustico.PNG'),

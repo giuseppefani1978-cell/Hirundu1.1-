@@ -23,7 +23,7 @@ const BTL_BG_SRC = withBase('assets/battle_bg_lecce.webp'); // 🖼 fond baroque
 const SPRITES_SRC = {
   bird:         withBase('assets/aracne .PNG'),
   spider:       withBase('assets/tarantula .PNG'),
-  sputacchina:  withBase('assets/sputacchina_boss.png'),
+  sputacchina:  withBase('assets/guardian-3.webp'),
   dust:         withBase('assets/xylella_spores.PNG'),
   caffe:        withBase('assets/caffeleccese .PNG'),
   rustico:      withBase('assets/rustico.PNG'),
