@@ -1,0 +1,133 @@
+/* Only suppress selection inside the game. Forms and links keep iOS editing. */
+:is(.legacy-level-page,.game,#__battle_ui__,#__battle_intro__,.hirundu-flight main,.hirundu-arkanoid #app),
+:is(.legacy-level-page,.game,#__battle_ui__,#__battle_intro__,.hirundu-flight main,.hirundu-arkanoid #app) * {
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+:is(.legacy-level-page,.game,#__battle_intro__,.hirundu-flight main,.hirundu-arkanoid #app) :is(input,textarea,select,a,[contenteditable=true]){
+  -webkit-user-select:text;
+  user-select:text;
+  -webkit-touch-callout:default;
+}
+:is(#touch,#microPad,.hunt-controls,.battle-controls,#__battle_ui__,.hirundu-arkanoid footer) button,
+:is(.game,.hirundu-arkanoid,.hirundu-flight) canvas {touch-action:none}
+body.hirundu-arkanoid.battle-active :is(footer,#battleHUD,button,.inventory,.battle-controls,.inventory>span,#battleHUD>span),
+body #__battle_ui__ :is(button,div),body.hirundu-flight #microPad button{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body.game-phase-transition #root :is(.game,canvas#c){animation:none!important;filter:none!important;transform:none!important}
+#root .legacy-level-page #overlayCard :is(#overlayHighlight,#overlayDescription,#overlayFootnote){display:none}
+#root #overlayCard #playerNameField input {font-size:16px}
+body #arena #cover .hirundu-player-settings:not([open]),#root .hirundu-player-settings:not([open]){
+  padding:0;border:0;background:transparent;margin-top:3px;
+}
+details.hirundu-player-settings summary{
+  text-align:center;cursor:pointer;color:#004a7e;font:700 14px/1.3 system-ui;
+  padding:12px 0;min-height:44px;box-sizing:border-box;
+}
+details.hirundu-player-settings[open] summary{margin-bottom:5px;border-bottom:1px solid #388aba44}
+body.level-intro #arena {isolation:auto;overflow:visible}
+body.level-intro #arena #cover {
+  position:fixed;inset:0;z-index:2000;display:flex;align-items:flex-start;
+  overflow:auto;touch-action:pan-y;
+  background:linear-gradient(180deg,#07477b83,#001537d1),var(--h-view) center/cover;
+  padding:max(15px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));
+}
+body.level-intro #arena #cover :is(.card,article){
+  width:min(452px,100%);margin:auto;max-height:none;overflow:visible;flex:none;
+}
+body.level-intro #arena #cover :is(#cardHelp,#detail,.pause-options){display:none}
+body.level-intro #arena #cover :is(.portrait,.intro-heroes){height:clamp(124px,23dvh,190px);margin:0 auto 14px}
+body.level-intro #arena #cover :is(#cardText,#help){margin:12px 0 16px}
+body.level-intro #arena #cover :is(#play,#start){width:100%;margin:4px 0 8px}
+body.level-intro #arena #cover[data-screen=battleReady] :is(#help,#eyebrow){display:none}
+body #__battle_intro__ :is(.battle-transition__incoming,.battle-transition__supplies),
+body #__battle_intro__.is-landscape-ready .battle-transition__orientation,
+body.hirundu-arkanoid.battle-intro #app #arena #cover :is(#battleSupplies,#cardText,#orientationText),
+body.hirundu-arkanoid.battle-orientation-ready.battle-intro #arena #cover #orientationPrompt{display:none!important}
+body #__battle_intro__ .battle-transition__card {transform:none;transition:none;animation:none}
+body #__battle_intro__ {transition:opacity .14s linear}
+body #__battle_intro__ .battle-transition__boss {bottom:13%}
+body.mode-battle-intro.mobile-portrait #__battle_intro__ #__battle_start_btn:enabled {pointer-events:auto;opacity:1;cursor:pointer}
+body #__battle_intro__ .battle-transition__phone,
+body.hirundu-arkanoid.battle-intro #arena #cover #orientationPrompt .rotation-icon{display:none!important}
+body #__battle_intro__ .battle-transition__orientation-hint{margin:0 auto;max-width:29ch;line-height:1.28;text-wrap:balance}
+body #__battle_intro__ .battle-transition__orientation-hint::before,
+body.hirundu-arkanoid.battle-intro #orientationTitle::before {content:'↻ ';color:#ffe27b;font-weight:900}
+@media(orientation:landscape){body #__battle_intro__.is-landscape-ready .battle-transition__card{
+  grid-template-areas:'visual phase' 'visual title' 'visual instructions' 'visual start';
+  grid-template-rows:auto auto auto auto;align-content:center;
+}}
+body #__battle_intro__ .battle-transition__instructions {max-width:36ch;line-height:1.35;margin:6px auto 10px}
+body.hirundu-arkanoid.battle-intro #arena #cover .card {align-content:center;align-items:center}
+body.hirundu-arkanoid.battle-intro #arena #cover #cardHelp {max-width:37ch;margin:5px auto;line-height:1.4}
+@media (orientation:landscape) {
+  body #__battle_intro__ .battle-transition__card {grid-template-areas:'visual phase' 'visual title' 'visual orientation' 'visual instructions' 'visual start';grid-template-rows:auto auto auto auto auto;gap:4px 16px}
+  body #__battle_intro__ .battle-transition__visual {min-height:min(63dvh,312px)}
+  body.hirundu-arkanoid.battle-intro #arena #cover .card {grid-template-areas:'preview tag' 'preview title' 'preview help' 'preview play';grid-template-rows:auto auto auto auto;gap:10px 16px}
+  body.hirundu-arkanoid.battle-intro #arena #cover #battlePreview{grid-area:preview;min-height:min(59dvh,285px)}
+  body.hirundu-arkanoid.battle-intro #arena #cover #cardTitle{grid-area:title}
+  body.hirundu-arkanoid.battle-intro #arena #cover #cardTag{grid-area:tag}
+  body.hirundu-arkanoid.battle-intro #arena #cover #cardHelp{grid-area:help}
+  body.hirundu-arkanoid.battle-intro #arena #cover #play{grid-area:play}
+}
+@media (max-height:640px) and (orientation:portrait) {
+  #root .legacy-level-page #overlayCard{gap:6px;padding:12px}
+  #root #overlayCard #overlayHeroes, body.level-intro #arena #cover :is(.portrait,.intro-heroes){height:110px}
+  body #__battle_intro__ .battle-transition__visual {min-height:120px;height:24dvh}
+}
+body.hirundu-flight #microPad:not([hidden]){
+  --key:clamp(44px,6.45vh,56px);width:calc(3 * var(--key) + 6px);height:calc(3 * var(--key) + 6px);
+  bottom:9px;display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));
+  grid-template-areas:'. up .' 'left . right' '. down .';gap:3px;transform:translateX(-50%);
+}
+body.hirundu-flight #microPad button {inset:auto;width:var(--key);height:var(--key);min-height:0;border-radius:33%}
+body.hirundu-flight #microPad .pad-up{grid-area:up}
+body.hirundu-flight #microPad .pad-left{grid-area:left}
+body.hirundu-flight #microPad .pad-right{grid-area:right}
+body.hirundu-flight #microPad .pad-down{grid-area:down}
+body.hirundu-flight #microPad button.is-active{background:var(--h-sun)!important}
+body.hirundu-flight #microPad button.is-active::after{background:#002860}
+body.hirundu-flight #progress{
+  inset:8px auto auto 50%;transform:translateX(-50%);flex-direction:row;background:#002a51cb;
+  border:1px solid #fff4bb;gap:3px;padding:4px;border-radius:20px;
+}
+body.hirundu-flight #arena #progress i{width:12px;height:6px;border-radius:6px;border:0;background:#80b5d17a}
+body.hirundu-flight #arena #progress i.done{background:var(--h-sun)}
+body.hirundu-flight>main>footer{display:flex;align-items:center;justify-content:space-evenly;flex:none;padding:4px 5px max(4px,env(safe-area-inset-bottom));font:700 13px/1.1 system-ui}
+body.hirundu-flight>main>footer span{padding:4px 8px;border:1px solid #ffe588;min-width:60px;text-align:center}
+body.hirundu-arkanoid:not(.battle-active) #app .question>div,
+body.hirundu-flight>main .speech>div {padding:6px 48px 6px 10px;display:flex;align-items:center;overflow:hidden}
+body.hirundu-flight>main .speech>div {height:64px;min-height:64px}
+body:is(.hirundu-flight,.hirundu-arkanoid) #speaker{display:none}
+body:is(.hirundu-flight,.hirundu-arkanoid) #question {
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+  font:650 clamp(13px,3.55vw,15px)/1.22 system-ui;height:auto;min-height:0;max-height:3.66em;margin:0;
+}
+body.hirundu-arkanoid #round {top:11px;right:9px;font:800 12px/1 system-ui}
+body.hirundu-arkanoid .hirundu-question-reader span{right:1px;bottom:12px;padding:3px 5px}
+body.hirundu-flight .hirundu-question-reader span{right:1px;bottom:24px;padding:3px 5px}
+body.hirundu-arkanoid #app #targetsList{line-height:13px;font-size:11.5px;padding:0 6px;max-height:28px}
+@media (prefers-reduced-motion:reduce){
+  body #__battle_intro__, body #arena #cover :is(.card,article), #root #overlayCard {transition:none!important;animation:none!important}
+}
+body.hirundu-flight #microPad:not([hidden]){left:max(10px,env(safe-area-inset-left));transform:none}
+body.hirundu-flight #microPad.is-over-bird {opacity:.48}
+body.hirundu-flight .hirundu-question-reader span {top:50%;bottom:auto;transform:translateY(-50%);height:auto;min-height:0}
+body.hirundu-arkanoid:not(.battle-active) #app .question > div {height:62px;min-height:62px;max-height:62px}
+body.hirundu-arkanoid:not(.battle-active) #app .question {height:65px;min-height:65px;max-height:65px;flex-basis:65px}
+body.hirundu-arkanoid .hirundu-question-reader span{bottom:8px}
+body #__battle_intro__ .battle-transition__instructions,
+body.hirundu-arkanoid.battle-intro #arena #cover #cardHelp{font:650 clamp(14px,2.1vw,17px)/1.32 system-ui;text-wrap:balance}
+body #__battle_intro__ .battle-transition__title,
+body.hirundu-arkanoid.battle-intro #arena #cover #cardTitle{font:clamp(23px,3.8vw,33px)/1.12 var(--h-font);color:#ffdc73}
+body #__battle_intro__ .battle-transition__start {font-size:clamp(18px,2.9vw,24px)}
+@media(orientation:portrait){
+  body #__battle_intro__ .battle-transition__instructions,
+  body.hirundu-arkanoid.battle-intro #arena #cover #cardHelp {display:none}
+}
+body.level-intro #arena #cover #sceneryHint,
+body #arena #cover:is([data-screen="battleReady"],[data-screen="lost"]) #playerSettings{display:none}
+body.hirundu-arkanoid #cover #cardTag{font-size:clamp(13px,3.8vw,16px);text-wrap:balance}

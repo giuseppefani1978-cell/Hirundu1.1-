@@ -40,7 +40,7 @@ const messages = {
     more: 'Classements', won: 'Bataille gagnée !', unlocked: 'Carte débloquée',
     name: 'Ton nom / pseudo ?', player: 'Joueur', editPlayer: 'Modifier', briefing: 'Ta mission', mission: 'Trouve les dix lieux indiqués, puis remporte la bataille.',
     reward: 'Gagne la bataille pour débloquer la carte réelle.', battle: 'Bataille', fight: 'Commencer la bataille',
-    battleHint: 'En paysage : ← / → pour bouger, ↑ pour sauter, A pour attaquer, B pour le spécial.',
+    battleHint: 'Esquive les tirs, puis attaque avec A. B utilise tes bonus.',
   },
   it: {
     battleOrientation: "Per giocare comodamente, ruota il telefono in orizzontale.", battleStars: "Stelle",
@@ -82,7 +82,7 @@ const messages = {
     more: 'Classifiche', won: 'Battaglia vinta!', unlocked: 'Mappa sbloccata',
     name: 'Il tuo nome / soprannome?', player: 'Giocatore', editPlayer: 'Modifica', briefing: 'La tua missione', mission: 'Trova i dieci luoghi indicati, poi vinci la battaglia.',
     reward: 'Vinci la battaglia per sbloccare la mappa reale.', battle: 'Battaglia', fight: 'Inizia la battaglia',
-    battleHint: 'In orizzontale: ← / → per muoverti, ↑ per saltare, A per attaccare, B per lo speciale.',
+    battleHint: 'Schiva i colpi e attacca con A. Con B usi i tuoi bonus.',
   },
   en: {
     battleOrientation: "For comfortable play, turn your phone to landscape.", battleStars: "Stars",
@@ -124,7 +124,7 @@ const messages = {
     more: 'Rankings', won: 'Battle won!', unlocked: 'Map unlocked',
     name: 'Your name / nickname?', player: 'Player', editPlayer: 'Edit', briefing: 'Your mission', mission: 'Find the ten places indicated, then win the battle.',
     reward: 'Win the battle to unlock the real-world map.', battle: 'Battle', fight: 'Start the battle',
-    battleHint: 'In landscape: ← / → to move, ↑ to jump, A to attack, B for the special move.',
+    battleHint: 'Dodge, then press A to attack. B uses your bonuses.',
   },
   es: {
     battleOrientation: "Para jugar cómodamente, gira el teléfono en horizontal.", battleStars: "Estrellas",
@@ -166,7 +166,7 @@ const messages = {
     more: 'Clasificaciones', won: '¡Batalla ganada!', unlocked: 'Mapa desbloqueado',
     name: '¿Tu nombre / apodo?', player: 'Jugador', editPlayer: 'Editar', briefing: 'Tu misión', mission: 'Encuentra los diez lugares indicados y gana la batalla.',
     reward: 'Gana la batalla para desbloquear el mapa real.', battle: 'Batalla', fight: 'Iniciar la batalla',
-    battleHint: 'En horizontal: ← / → para moverte, ↑ para saltar, A para atacar, B para el especial.',
+    battleHint: 'Esquiva los disparos y ataca con A. Usa tus bonus con B.',
   },
 };
 export const copy = { ...(messages[LANG] || messages.en) };

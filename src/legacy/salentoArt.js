@@ -9,69 +9,32 @@ export function huntSpace(w,h,side=6) {
   return {top,availW:Math.max(1,w-2*side),availH:Math.max(1,h-top-bottom)};
 }
 
-// Reflect only the narrow, water-only perimeter at its original scale, then
-// fade it into deep water. Cached once per viewport, never tiled per frame.
-export function paintIsland(ctx, map, x, y, width, height, W, H) {
-  const sw = map.width*.012, sh = map.height*.014;
-  const dw = Math.max(1,width*.012),dh = Math.max(1,height*.014);
-  ctx.fillStyle='#003465';
+// Fallback for an unavailable texture or the standalone drawing API.
+export function paintIsland(ctx, map, x, y, width, height, W, H, dpr=1) {
+  const renderer=globalThis.HirunduWaters;
+  if (renderer) return renderer.backdrop(ctx,map,x,y,width,height,W,H,dpr);
+  ctx.fillStyle='#004679';
   ctx.fillRect(0,0,W,H);
-  for(const side of [-1,1]){
-    const edgeX=side<0?x:x+width, edgeY=side<0?y:y+height;
-    const sx=side<0?0:map.width-sw, sy=side<0?0:map.height-sh;
-    const capX=Math.max(0,side<0?x:W-edgeX), capY=Math.max(0,side<0?y:H-edgeY);
-    for(let n=0;n*dw<Math.min(capX,56);n++){
-      ctx.save();
-      const left=edgeX+(side<0?-(n+1):n)*dw;
-      const flip=n%2===0;
-      ctx.translate(left+(flip?dw:0),y);
-      if(flip)ctx.scale(-1,1);
-      ctx.drawImage(map,sx,0,sw,map.height,0,0,dw+1,height);
-      ctx.restore();
-    }
-    for(let n=0;n*dh<Math.min(capY,60);n++){
-      ctx.save();
-      const top=edgeY+(side<0?-(n+1):n)*dh;
-      const flip=n%2===0;
-      ctx.translate(x,top+(flip?dh:0));
-      if(flip)ctx.scale(1,-1);
-      ctx.drawImage(map,0,sy,map.width,sh,0,0,width,dh+1);
-      ctx.restore();
-    }
-  }
   ctx.drawImage(map,x,y,width,height);
-  for (const dir of [-1,1]) {
-    const horizontal=dir<0?x:x+width;
-    const vertical=dir<0?y:y+height;
-    const a=ctx.createLinearGradient(horizontal-dir*8,0,horizontal+dir*42,0);
-    a.addColorStop(0,'#00346500');a.addColorStop(.55,'#003465df');a.addColorStop(1,'#003465');
-    ctx.fillStyle=a;ctx.fillRect(0,0,W,H);
-    const b=ctx.createLinearGradient(0,vertical-dir*12,0,vertical+dir*40);
-    b.addColorStop(0,'#00346500');b.addColorStop(.65,'#003465e8');b.addColorStop(1,'#003465');
-    ctx.fillStyle=b;ctx.fillRect(0,0,W,H);
-  }
-  const shade=ctx.createLinearGradient(0,0,0,H);
-  shade.addColorStop(0,'#001c47dd');
-  shade.addColorStop(.19,'#001c4700');
-  shade.addColorStop(.83,'#001c4700');
-  shade.addColorStop(1,'#001c4799');
-  ctx.fillStyle=shade;
-  ctx.fillRect(0,0,W,H);
 }
 
 export function islandLayer() {
-  let layer, prevW, prevH, prevDpr, prevImage;
+  let layer, prevW, prevH, prevDpr, prevImage, prevTexture;
   return function paint(ctx,map,x,y,width,height,W,H,dpr){
-    if (!layer || prevW!==W || prevH!==H || prevDpr!==dpr || map!==prevImage){
+    const ocean=globalThis.HirunduWaters;
+    const texture=ocean?.sea.complete&&ocean.sea.naturalWidth;
+    if (!layer || texture!==prevTexture || prevW!==W || prevH!==H || prevDpr!==dpr || map!==prevImage){
       layer ||= document.createElement('canvas');
       layer.width=Math.floor(W*dpr);
       layer.height=Math.floor(H*dpr);
       const surface=layer.getContext('2d',{alpha:false});
       surface.setTransform(dpr,0,0,dpr,0,0);
-      paintIsland(surface,map,x,y,width,height,W,H);
+      paintIsland(surface,map,x,y,width,height,W,H,dpr);
+      prevTexture=texture;
       prevW=W;prevH=H;prevDpr=dpr;prevImage=map;
     }
     ctx.drawImage(layer,0,0,W,H);
+    ocean?.islandLife(ctx,x,y,width,height,W,H,performance.now()/1000);
   };
 }
 

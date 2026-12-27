@@ -46,7 +46,11 @@ test('mobile regression: L4 and L6 coast scroll without mirrored tiles', async (
     const src = await readFile(new URL('../public/level' + level + '-flight/game.js', import.meta.url), 'utf8');
     assert.match(src, /function drawScrollingCoast/);
     assert.doesNotMatch(src, /ctx\.scale\(1,-1\)/);
-    assert.match(src, /ctx\.drawImage\(bg,x,y,dw,dh\+1\)/);
+    assert.match(src, /HirunduWaters\.coast\(ctx,bg,W,H,S\.offset\)/);
+    const art = await readFile(new URL('../public/shared/waters.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(art, /scale\(1,-1\)/);
+    assert.match(art, /g\.drawImage\(bg,\(W-dw\)\/2,0,dw,dh\)/);
+    assert.match(art, /g\.fillRect\(0,0,W,dh\+1\)/);
   }
 });
 

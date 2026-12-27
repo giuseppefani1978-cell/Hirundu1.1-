@@ -44,14 +44,15 @@ function rect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ct
 function question(){if(['battle','battleIntro','battleLost'].includes(state.mode)||(state.mode==='paused'&&state.previous==='battle'))return;state.speech=0;$('speaker').textContent=text().speaker;$('question').textContent=text().ask+' '+place(ids[Math.min(9,state.round)]).info+' ?';$('round').textContent=Math.min(10,state.round+1)+'/10'; }
 function hud(){ $('leaves').textContent=state.found.length;$('score').textContent=state.score;$('energy').textContent=Math.round(state.energy);for(const kind of ['coffee','rustico','pasticciotto'])$(kind+'Count').textContent=state.food[kind]; }
 function translated(){const t=text();document.documentElement.lang=lang;$('language').value=lang;$('pauseLanguageLabel').textContent=languageLabels[lang]||'Language';updatePauseMusicLabel();for(const [id,key] of [['subtitle','subtitle'],['speaker','speaker'],['hint','hint'],['tip','tip'],['cardTag','tag'],['restart','restart']])$(id).textContent=t[key];$('launch').textContent=state.mode==='flying'?t.recall:t.launch;$('launch').title=t.recallTip;question();extraLabels();updatePowerHUD();if(state.mode==='intro')showIntro();else if(state.mode==='paused')showPause();else if(state.mode==='won')showWin();else if(state.mode==='battleIntro')battleIntro();else if(state.mode==='battleLost')Battle.lose();}
-function cover(title,description,help,label){const intro=state.mode==='battleIntro',paused=state.mode==='paused';document.body.classList.toggle('battle-intro',intro);document.body.classList.toggle('pause-active',paused);$('battlePreview').hidden=!intro;$('battleSupplies').hidden=!intro;$('orientationPrompt').hidden=!intro;$('pauseLanguage').hidden=!paused;$('pauseScore').hidden=!paused;if(paused)$('pauseScore').textContent=(text().score.charAt(0).toUpperCase()+text().score.slice(1))+' · '+state.score;$('play').disabled=!state.assetsReady;$('cover').classList.remove('hidden');$('cardTitle').textContent=title;$('cardText').textContent=description;$('cardHelp').textContent=help;$('play').textContent=label;$('restart').hidden=!paused;$('pauseMusic').hidden=!paused;$('continueLevel').hidden=state.mode!=='won'||trainingBattle;$('discoveries').hidden=!(paused||state.mode==='won')||trainingBattle;$('exitLevel').hidden=state.mode!=='won';$('installApp').hidden=!paused||!hostInstallAvailable;}
-function showIntro(){const t=text();cover(t.title,t.intro,t.help,state.assetsReady?t.play:t.loading)}
+function cover(title,description,help,label){$('cover').setAttribute('data-screen',state.mode);const intro=state.mode==='battleIntro',paused=state.mode==='paused';document.body.classList.toggle('battle-intro',intro);document.body.classList.toggle('pause-active',paused);$('battlePreview').hidden=!intro;$('battleSupplies').hidden=!intro;$('orientationPrompt').hidden=!intro;$('pauseLanguage').hidden=!paused;$('pauseScore').hidden=!paused;if(paused)$('pauseScore').textContent=(text().score.charAt(0).toUpperCase()+text().score.slice(1))+' · '+state.score;$('play').disabled=!state.assetsReady;$('cover').classList.remove('hidden');$('cardTitle').textContent=title;$('cardText').textContent=description;$('cardHelp').textContent=help;$('play').textContent=label;$('restart').hidden=!paused;$('pauseMusic').hidden=!paused;$('continueLevel').hidden=state.mode!=='won'||trainingBattle;$('discoveries').hidden=!(paused||state.mode==='won')||trainingBattle;$('exitLevel').hidden=state.mode!=='won';$('installApp').hidden=!paused||!hostInstallAvailable;}
+function showIntro(){const t=text();$('cardTag').textContent=t.subtitle;cover(t.title,({"fr":"Brise le mur et fais rebondir Aracne vers la bonne réponse.","it":"Rompi il muro e fai rimbalzare Aracne verso la risposta giusta.","en":"Break the wall and bounce Aracne toward the right answer.","es":"Rompe el muro y haz rebotar a Aracne hacia la respuesta correcta."})[lang],t.help,state.assetsReady?t.play:t.loading)}
 function showPause(){const t=text();cover(t.pause,t.paused,state.previous==='battle'?extra().battleHelp:t.help,t.resume);syncBattleOrientation()}
 function showWin(){const t=text();cover(t.win,t.won,state.score+' '+t.score+' · 🫒 10/10',t.again)}
 function mapViewport(){const f=Math.min((W-2)/1024,(H-2)/1536);return {x:(W-1024*f)/2,y:(H-1536*f)/2,w:1024*f,h:1536*f};}
+let drawBounds;
 function resize(){
- const b=canvas.getBoundingClientRect();if(!b.width||!b.height)return;syncBattleOrientation();
- const dpr=Math.min(devicePixelRatio||1,2),oldH=H;
+ const b=canvas.getBoundingClientRect();if(!b.width||!b.height)return;drawBounds=b;syncBattleOrientation();
+ const dpr=Math.min(devicePixelRatio||1,state.mode==='battle'?1.35:1.75),oldH=H;
  H=Math.max(540,Math.min(1400,W*b.height/b.width));PY=H-54;
  canvas.width=Math.round(b.width*dpr);canvas.height=Math.round(b.height*dpr);
  scale=Math.min(b.width/W,b.height/H);ox=(b.width-W*scale)/2;oy=(b.height-H*scale)/2;
@@ -129,16 +130,19 @@ function drawFlyingBird(x,y,size,velocity=0,active=false){
  ctx.restore();
 }
 function draw(){
- const bounds=canvas.getBoundingClientRect();if(state.mode==='battle'||state.mode==='battleLost'||(state.mode==='paused'&&state.previous==='battle')||(state.mode==='won'&&Battle.completed)){Battle.draw(bounds);return;}ctx.clearRect(0,0,bounds.width,bounds.height);ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
- ctx.fillStyle='#bfe2f8';ctx.fillRect(0,0,W,H);
- if(images.map?.naturalWidth>0){const m=mapViewport();ctx.drawImage(images.map,m.x,m.y,m.w,m.h)}
+ const bounds=drawBounds||canvas.getBoundingClientRect();if(state.mode==='battle'||state.mode==='battleLost'||(state.mode==='paused'&&state.previous==='battle')||(state.mode==='won'&&Battle.completed)){Battle.draw(bounds);return;}ctx.clearRect(0,0,bounds.width,bounds.height);ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
+ ctx.fillStyle='#004679';ctx.fillRect(0,0,W,H);
+ if(images.map?.complete&&images.map.naturalWidth>0){const m=mapViewport();
+  if(window.HirunduWaters)window.HirunduWaters.rebound(ctx,images.map,m,W,H,scale,ox,oy,state.elapsed);
+  else ctx.drawImage(images.map,m.x,m.y,m.w,m.h);
+ }
  
  ctx.textAlign='center';
  // POIs use the original L3 coordinates projected through the same map viewport.
- for(const id of ids){if(state.found.includes(id)||state.targets.some(t=>t.id===id))continue;const p=pin(id);ctx.strokeStyle='#317b48';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p.x-5,p.y-5);ctx.lineTo(p.x+5,p.y+5);ctx.moveTo(p.x+5,p.y-5);ctx.lineTo(p.x-5,p.y+5);ctx.stroke()}
- for(const id of state.found){const p=pin(id);ctx.fillStyle='#317e44';ctx.font='bold 22px system-ui';ctx.fillText('✓',p.x,p.y+7)}
- for(const t of state.targets){const highlighted=state.hinted&&t.id===active();ctx.save();ctx.translate(t.x,t.y);ctx.shadowColor='#50371166';ctx.shadowBlur=9;ctx.beginPath();ctx.arc(0,0,28,0,Math.PI*2);ctx.fillStyle=t.flash>0?'#f3bf7c':highlighted?'#ffcf67':'#fffdf5';ctx.fill();ctx.lineWidth=highlighted?5:3;ctx.strokeStyle=highlighted?'#e3812e':'#a98238';ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#59411d';ctx.font='800 26px system-ui';ctx.fillText(t.number,0,9);if(highlighted){ctx.beginPath();ctx.arc(0,0,34+Math.sin(state.elapsed*4)*3,0,Math.PI*2);ctx.strokeStyle='#fff9dd';ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
- for(const b of state.bricks){if(!b.alive)continue;rect(b.x,b.y,b.w,b.h,3,'#c3a272','#82653d');ctx.strokeStyle='#f4e1ba';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x+4,b.y+4);ctx.lineTo(b.x+b.w-4,b.y+4);ctx.stroke();ctx.strokeStyle='#967646';ctx.beginPath();ctx.moveTo(b.x+b.w*.65,b.y+9);ctx.lineTo(b.x+b.w*.48,b.y+16);ctx.lineTo(b.x+b.w*.6,b.y+23);ctx.stroke()}
+ for(const id of ids){if(state.found.includes(id)||state.targets.some(t=>t.id===id))continue;const p=pin(id);ctx.strokeStyle='#fff9d1';ctx.lineWidth=3;ctx.fillStyle='#dc4224';ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.fill();ctx.stroke()}
+ for(const id of state.found){const p=pin(id);ctx.fillStyle='#ffc501';ctx.strokeStyle='#884511';ctx.lineWidth=4;ctx.font='bold 29px system-ui';ctx.strokeText('★',p.x,p.y+9);ctx.fillText('★',p.x,p.y+9)}
+ for(const t of state.targets){const highlighted=state.hinted&&t.id===active();ctx.save();ctx.translate(t.x,t.y);ctx.shadowColor='#50371166';ctx.shadowBlur=0;ctx.beginPath();ctx.arc(0,0,28,0,Math.PI*2);ctx.fillStyle=t.flash>0?'#f3bf7c':highlighted?'#ffcf67':'#fffdf5';ctx.fill();ctx.lineWidth=highlighted?5:3;ctx.strokeStyle=highlighted?'#e3812e':'#a98238';ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#59411d';ctx.font='800 26px system-ui';ctx.fillText(t.number,0,9);if(highlighted){ctx.beginPath();ctx.arc(0,0,34+Math.sin(state.elapsed*4)*3,0,Math.PI*2);ctx.strokeStyle='#fff9dd';ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
+ for(const b of state.bricks){if(b.alive)window.HirunduWaters?.wall(ctx,b)}
  for(const item of state.bonuses){ctx.save();ctx.globalAlpha=.9*Math.min(1,item.life/2);sprite(item.kind,item.x,item.y,42/scale);ctx.restore()}
  for(const enemy of state.enemies){ctx.save();ctx.translate(enemy.x,enemy.y);if(enemy.kind==='crow')ctx.rotate(Math.atan2(enemy.vy||0,enemy.vx));sprite(enemy.kind,0,0,42/scale);ctx.restore();}
  state.trail.forEach((p,i)=>{ctx.globalAlpha=i/state.trail.length*.28;ctx.fillStyle='#fff8b5';ctx.beginPath();ctx.arc(p.x,p.y,5+i*.25,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1;
@@ -147,7 +151,7 @@ function draw(){
  ctx.save();ctx.shadowColor='#243d3655';ctx.shadowBlur=10;rect(state.paddle-PW/2,PY,PW,17,8,'#285448','#f6d27a');rect(state.paddle-PW/2+7,PY+3,PW-14,3,2,'#eaca78');ctx.restore();
  state.particles.forEach(p=>{ctx.globalAlpha=p.life/.65;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,5,5)});ctx.globalAlpha=1;ctx.restore();
 }
-function frame(now){if(state.mode!==lastHostMode){lastHostMode=state.mode;sendHost('phase',{mode:state.mode,previous:state.previous})}const dt=last?Math.min(.05,(now-last)/1000):0;last=now;accumulator+=dt;while(accumulator>=1/240){step(1/240);accumulator-=1/240}if(state.mode==='flying'){state.trail.push({x:state.ball.x,y:state.ball.y});if(state.trail.length>14)state.trail.shift()}draw();requestAnimationFrame(frame)}
+function frame(now){if(state.mode!==lastHostMode){lastHostMode=state.mode;sendHost('phase',{mode:state.mode,previous:state.previous})}const dt=last?Math.min(.05,(now-last)/1000):0;last=now;accumulator+=dt;while(accumulator>=1/240){step(1/240);accumulator-=1/240}if(state.mode==='flying'){state.trail.push({x:state.ball.x,y:state.ball.y});if(state.trail.length>14)state.trail.shift()}if(!['intro','battleIntro','paused','battleLost','won'].includes(state.mode))draw();requestAnimationFrame(frame)}
 let touchPointer=null,touchX=0,touchTarget=300;
 function pointer(e){
  const r=canvas.getBoundingClientRect();
@@ -198,7 +202,7 @@ function updatePowerHUD(){
  const effects=[];
  if(state.shield>0)effects.push('◉ '+extra().safe+' '+Math.ceil(state.shield)+'s');
  if(state.focus>0)effects.push('◷ '+extra().focus+' '+Math.ceil(state.focus)+'s');
- $('effect').textContent=effects.join(' · ');
+ const label=effects.join(' · ');if($('effect').textContent!==label)$('effect').textContent=label;
 }
 function huntExtras(dt){
  for(const k of ['focus','shield','recharge','invulnerable'])state[k]=Math.max(0,state[k]-dt);
@@ -231,7 +235,7 @@ function syncBattleOrientation(){
 function battleIntro(){
  state.mode='battleIntro';state.message=0;touchPointer=null;keys.clear();
  $('message').classList.remove('visible');$('question').textContent=extra().battle;$('targetsList').textContent='';
- cover(extra().battle,extra().battleIntro,battleUI().help,extra().fight);
+ cover(extra().battle,extra().battleIntro,({"fr":"Esquive les tirs, puis attaque avec A. B utilise tes bonus.","it":"Schiva i colpi e attacca con A. Con B usi i tuoi bonus.","en":"Dodge, then press A to attack. B uses your bonuses.","es":"Esquiva los disparos y ataca con A. Usa tus bonus con B."})[lang],extra().fight);
  $('cardTag').textContent=battleUI().complete;
  $('battleSupplies').textContent='🫒 '+state.found.length+' · ☕ '+state.food.coffee+' · 🥟 '+state.food.rustico+' · 🥧 '+state.food.pasticciotto;
  syncBattleOrientation();
@@ -250,7 +254,11 @@ if(typeof matchMedia==='function'){matchMedia('(orientation: landscape)').addEve
 if(document.modelContext?.registerTool){const lifecycle=new AbortController();try{Promise.resolve(document.modelContext.registerTool({name:'read_level7_progress',description:'Read progress in the Aracne rebound level 7.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true},execute:()=>({mode:state.mode,discoveries:state.found.length,score:state.score,question:state.round<10?place(active()).info:null,inventory:{...state.food},battle:state.mode==='battle'?{playerHP:Battle.data.player.hp,bossHP:Battle.data.boss.hp}:null})},{signal:lifecycle.signal})).catch(()=>{})}catch{}addEventListener('pagehide',()=>lifecycle.abort(),{once:true})}
 
 for(const [id,key] of [['battleLeft','ArrowLeft'],['battleRight','ArrowRight']]){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(key);canvas.focus({preventScroll:true})});for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>keys.delete(key));}
-$('attack').onclick=()=>{Battle.action('normal');canvas.focus({preventScroll:true})};$('special').onclick=()=>{Battle.action('special');canvas.focus({preventScroll:true})};
+for(const [id,kind] of [['attack','normal'],['special','special']]){
+ const fire=()=>{Battle.action(kind);canvas.focus({preventScroll:true})};
+ $(id).addEventListener('pointerdown',e=>{e.preventDefault();fire()});
+ $(id).onclick=e=>{if(!e.detail)fire()};
+}
 
 if(typeof ResizeObserver==='function'){new ResizeObserver(resize).observe(canvas);}
 

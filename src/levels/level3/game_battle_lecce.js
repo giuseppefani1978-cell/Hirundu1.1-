@@ -45,7 +45,7 @@ let _sprites = null;
 let _onWin = null;
 let _onLose = null;
 
-function _pickDPR(){ return Math.max(1, Math.min(2, window.devicePixelRatio || 1)); }
+function _pickDPR(){ return Math.max(1, Math.min(1.5, window.devicePixelRatio || 1)); }
 
 // --- Helpers safe-area
 function getSafeInset(pxName) {
@@ -95,12 +95,16 @@ function _sizeCanvas() {
 
   _ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-function _onResize() {
-  _sizeCanvas();
-  try {
-    window.scrollTo(0,0);
-    requestAnimationFrame(()=>window.scrollTo(0,0));
-  } catch {}
+let resizeFrame=0;
+function _onResize(){
+  if(resizeFrame)return;
+  // orientationchange, resize and visualViewport may share the same frame.
+  resizeFrame=requestAnimationFrame(()=>{
+    resizeFrame=0;
+    _lastTS=0;
+    _sizeCanvas();
+    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+  });
 }
 
 // ---------------------------
@@ -149,13 +153,16 @@ function _loadSprites() {
 // ---------------------------
 function _loop(ts) {
   _raf = requestAnimationFrame(_loop);
-
-  const now = performance.now();
-  if (!_lastTS) _lastTS = now;
-  const dt = Math.min(0.05, (now - _lastTS) / 1000);
-  _lastTS = now;
-
-  tickBattle(dt, _ctx);
+  if (document.hidden || document.body.classList.contains('game-paused')) {
+    _lastTS=0;
+    return;
+  }
+  // Use the display timestamp. Split a late frame into bounded simulation
+  // steps, then paint just once. Never catch up a hidden tab or a rotation.
+  const dt = _lastTS ? Math.min(.05,Math.max(0,(ts-_lastTS)/1000)) : 0;
+  _lastTS = ts;
+  const steps=Math.ceil(dt*60-1e-6);
+  for(let i=0;i<steps;i++)tickBattle(dt/steps, _ctx);
 
   if (_canvas && _ctx && viewport) renderBattle(_ctx, viewport, _sprites);
 }
@@ -224,7 +231,7 @@ export async function startBattleFlow(
   _sprites = await _loadSprites();
   if (generation !== _generation) return;
 
-  _onResize();
+  _sizeCanvas();
   window.addEventListener('resize', _onResize, { passive:true });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', _onResize, { passive:true });
@@ -239,6 +246,8 @@ export async function startBattleFlow(
 }
 
 export function stopBattleFlow() {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame=0;
   ++_generation;
   window.removeEventListener('orientationchange', _onResize);
   cancelAnimationFrame(_raf); _raf = 0;

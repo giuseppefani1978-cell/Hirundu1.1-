@@ -45,11 +45,24 @@ en:{title:'The hunt is complete',help:'All ten shells are collected. Level 6 kee
 es:{title:'La caza ha terminado',help:'Ya tienes las diez conchas. El nivel 6 conserva la batalla habitual de HIRUNDU.',detail:'Después gira el teléfono a horizontal: solo cambia la caza, no la batalla.',start:'Continuar a la batalla'}
 };
 const T=()=>texts[lang],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function resize(){const r=canvas.getBoundingClientRect(),oldW=W,oldH=H;W=r.width;H=r.height;ratio=Math.min(devicePixelRatio||1,2);canvas.width=W*ratio;canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);for(const o of [...S.obstacles,...S.targets,...S.foods]){o.x*=W/oldW;o.y*=H/oldH;if(o.w)o.w*=W/oldW;}S.x*=W/oldW;S.tx*=W/oldW;S.y*=H/oldH;S.ty*=H/oldH;}
-function label(){const t=T(),bt=battleTexts[lang];document.documentElement.lang=lang;if($('lang'))$('lang').value=lang;updatePauseOptions();$('eyebrow').textContent=t.tag;$('title').textContent=S.mode==='paused'?t.pause:S.mode==='battleReady'?bt.title:S.mode==='won'?t.win:S.mode==='lost'?t.lost:t.title;$('help').textContent=S.mode==='battleReady'?bt.help:S.mode==='won'?t.end:S.mode==='lost'?t.lostHelp:t.help;$('detail').textContent=S.mode==='battleReady'?bt.detail:t.detail;$('start').textContent=S.mode==='paused'?t.resume:S.mode==='battleReady'?bt.start:S.mode==='won'||S.mode==='lost'?t.again:t.start;$('again').textContent=t.again;$('again').hidden=S.mode!=='paused';hud();}
-function hud(){const t=T();$('count').textContent=S.round+'/10';$('energy').textContent='⚡ '+Math.ceil(S.energy);$('bonuses').textContent='☕ '+S.coffee+' · 🥐 '+S.rustico+(S.shield>0?' 🛡':'');$('question').textContent=S.notice&&S.clock<S.noticeUntil?S.notice:S.mode==='intro'?t.ready:S.phase==='free'?t.free:places[Math.min(S.round,9)].clue[['fr','it','en','es'].indexOf(lang)];$('progress').innerHTML=places.map((p,i)=>'<i class="'+(i<S.round?'done':'')+'" title="'+(i<S.round?p.name:'?')+'">'+(i<S.round?'🌲':'×')+'</i>').join('');}
+function resize(){const r=canvas.getBoundingClientRect(),oldW=W,oldH=H;W=r.width;H=r.height;ratio=Math.min(devicePixelRatio||1,1.75);canvas.width=W*ratio;canvas.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);for(const o of [...S.obstacles,...S.targets,...S.foods]){o.x*=W/oldW;o.y*=H/oldH;if(o.w)o.w*=W/oldW;}S.x*=W/oldW;S.tx*=W/oldW;S.y*=H/oldH;S.ty*=H/oldH;}
+function label(){$('cover').setAttribute('data-screen',S.mode);const t=T(),bt=battleTexts[lang];document.documentElement.lang=lang;if($('lang'))$('lang').value=lang;updatePauseOptions();$('eyebrow').textContent=t.tag;$('title').textContent=S.mode==='paused'?t.pause:S.mode==='battleReady'?bt.title:S.mode==='won'?t.win:S.mode==='lost'?t.lost:t.title;$('help').textContent=S.mode==='battleReady'?bt.help:S.mode==='won'?t.end:S.mode==='lost'?t.lostHelp:S.mode==='intro'?({"fr":"Pilote avec les flèches. Évite les déchets et vise la bonne carte.","it":"Usa le frecce. Schiva i rifiuti e punta alla carta giusta.","en":"Steer with the arrows. Dodge the litter and aim for the right card.","es":"Usa las flechas. Esquiva la basura y busca la carta correcta."})[lang]:t.help;$('detail').textContent=S.mode==='battleReady'?bt.detail:t.detail;$('start').textContent=S.mode==='paused'?t.resume:S.mode==='battleReady'?bt.start:S.mode==='won'||S.mode==='lost'?t.again:t.start;$('again').textContent=t.again;$('again').hidden=S.mode!=='paused';hud();}
+function hud(){
+  const t=T();
+  const set=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value};
+  set('count',S.round+'/10');
+  set('energy','⚡ '+Math.ceil(S.energy));
+  set('bonuses','☕ '+S.coffee+' · 🥐 '+S.rustico+(S.shield>0?' 🛡':''));
+  set('question',S.notice&&S.clock<S.noticeUntil?S.notice:S.mode==='intro'?t.ready:S.phase==='free'?t.free:places[Math.min(S.round,9)].clue[['fr','it','en','es'].indexOf(lang)]);
+  const bar=$('progress');
+  if(bar.childElementCount!==places.length)bar.replaceChildren(...places.map(()=>document.createElement('i')));
+  if(bar.dataset.round!==String(S.round)){
+    bar.dataset.round=String(S.round);
+    places.forEach((p,i)=>{const step=bar.children[i];step.classList.toggle('done',i<S.round);step.title=i<S.round?p.name:'?'});
+  }
+}
 function say(message,seconds=2){S.notice=message;S.noticeUntil=S.clock+seconds;hud();}
-function start(){stopHuntMusic();Object.assign(S,{mode:'playing',phase:'free',round:0,clock:0,timer:0,offset:0,x:W*.5,y:H*.68,tx:W*.5,ty:H*.68,vx:0,vy:0,energy:100,shield:0,immune:0,obstacles:[],targets:[],foods:[],spawn:0,wave:0,foodTimer:0,coffee:0,rustico:0,found:[],notice:'',noticeUntil:0});$('cover').hidden=true;$('microPad').hidden=false;keys={};hud();startHuntMusic();}
+function start(){window.HirunduWaters.reset();stopHuntMusic();Object.assign(S,{mode:'playing',phase:'free',round:0,clock:0,timer:0,offset:0,x:W*.5,y:H*.68,tx:W*.5,ty:H*.68,vx:0,vy:0,energy:100,shield:0,immune:0,obstacles:[],targets:[],foods:[],spawn:0,wave:0,foodTimer:0,coffee:0,rustico:0,found:[],notice:'',noticeUntil:0});$('cover').hidden=true;$('microPad').hidden=false;keys={};hud();startHuntMusic();}
 function overlay(mode){S.mode=mode;$('cover').hidden=false;$('microPad').hidden=true;padDX=0;padDY=0;keys={};label();}
 function pause(){if(S.mode==='playing'){pauseHuntMusic();overlay('paused');}}
 function targets(){
@@ -118,21 +131,12 @@ if(S.phase==='answers'&&S.targets.length&&S.targets.every(o=>o.y>H+80)){say(T().
 function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
 function sprite(name,x,y,size,angle=0){const img=images[name];if(!img?.naturalWidth||!img?.naturalHeight)return;const k=size/Math.max(img.naturalWidth,img.naturalHeight),dw=img.naturalWidth*k,dh=img.naturalHeight*k;ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.drawImage(img,-dw/2,-dh/2,dw,dh);ctx.restore();}
 function wrap(text,x,y,width){const words=text.split(' ');let line='',lines=[];for(const word of words){if(ctx.measureText(line+' '+word).width>width&&line){lines.push(line);line=word;}else line+=(line?' ':'')+word;}if(line)lines.push(line);lines.slice(0,4).forEach((s,i)=>ctx.fillText(s,x,y+i*16));}
-function drawScrollingCoast(bg){if(!bg?.naturalWidth||!bg?.naturalHeight)return;const k=Math.max(W/bg.naturalWidth,(H*1.18)/bg.naturalHeight),dw=bg.naturalWidth*k,dh=bg.naturalHeight*k,x=(W-dw)/2,off=S.offset%dh;for(let y=off-dh;y<H;y+=dh)ctx.drawImage(bg,x,y,dw,dh+1);}
+function drawScrollingCoast(bg){window.HirunduWaters.coast(ctx,bg,W,H,S.offset);}
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#369fab';ctx.fillRect(0,0,W,H);const bg=images.coast;if(bg?.naturalWidth)drawScrollingCoast(bg);
+window.HirunduWaters.flight(ctx,S,W,H);
 for(const o of S.obstacles){
   if(trashKinds.includes(o.kind)){
-    const glyph={trash:'🗑️',bottle:'🧴',can:'🥫',carton:'🧃'}[o.kind]||'🗑️';
-    ctx.save();
-    ctx.globalAlpha=o.hit?.72:.98;
-    ctx.shadowColor='rgba(12,39,58,.26)';
-    ctx.shadowBlur=10;
-    ctx.shadowOffsetY=5;
-    ctx.font=`${Math.round(o.size*.78)}px system-ui`;
-    ctx.textAlign='center';
-    ctx.textBaseline='middle';
-    ctx.fillText(glyph,o.x,o.y);
-    ctx.restore();
+    window.HirunduWaters.waste(ctx,o,S);
   }else{
     ctx.save();
     if(o.hit)ctx.globalAlpha=.70;
@@ -185,7 +189,7 @@ for(const t of S.targets){
   ctx.font='34px system-ui';
   ctx.fillText(p.icon||suit,t.x,t.y+1);
 }
-ctx.save();ctx.translate(S.x,S.y+Math.sin(S.clock*3.8)*1.5);ctx.rotate(clamp(S.vx*.00215,-.27,.27));if(S.shield>0){ctx.beginPath();ctx.arc(0,0,32,0,Math.PI*2);ctx.fillStyle='#e8f7ff55';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff4b0';ctx.stroke();}if(S.immune>0)ctx.globalAlpha=.45+.35*Math.sin(S.clock*30);ctx.scale(1+Math.sin(S.clock*16)*.08,1-Math.sin(S.clock*16)*.06);sprite('bird',0,0,68);ctx.restore();}
+ctx.save();ctx.translate(S.x,S.y+Math.sin(S.clock*3.8)*1.5);ctx.rotate(clamp(S.vx*.00215,-.27,.27));if(S.shield>0){ctx.beginPath();ctx.arc(0,0,32,0,Math.PI*2);ctx.fillStyle='#e8f7ff55';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff4b0';ctx.stroke();}if(S.immune>0)ctx.globalAlpha=.45+.35*Math.sin(S.clock*30);sprite('bird',0,0,68);ctx.restore();window.HirunduWaters.streak(ctx,S);}
 canvas.addEventListener('pointerdown',e=>{e.preventDefault();},{passive:false});
 addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){e.preventDefault();keys[e.key]=true;}});addEventListener('keyup',e=>delete keys[e.key]);
 function resume(){S.mode='playing';$('cover').hidden=true;$('microPad').hidden=false;keys={};startHuntMusic();updatePauseOptions();}
@@ -229,6 +233,15 @@ for(const btn of document.querySelectorAll('#microPad button')){
     padDY=Number(btn.dataset.dy||0);
     for(const b of document.querySelectorAll('#microPad button'))b.classList.toggle('is-active',b===btn);
   },{passive:false});
+  btn.addEventListener('pointermove',e=>{
+    if(activePadPointer!==e.pointerId)return;
+    const rect=$('microPad').getBoundingClientRect();
+    const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
+    const moving=Math.hypot(x,y)>rect.width*.10;
+    padDX=moving&&Math.abs(x)>=Math.abs(y)?Math.sign(x):0;
+    padDY=moving&&!padDX?Math.sign(y):0;
+    for(const b of $('microPad').children)b.classList.toggle('is-active',+b.dataset.dx===padDX&&+b.dataset.dy===padDY);
+  });
   const release=e=>{
     if(e)e.preventDefault();
     if(activePadPointer===null||!e||activePadPointer===e.pointerId)resetPad();
@@ -245,7 +258,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendFlig
 addEventListener('resize',resize);
 Promise.all(['bird','tarantula','crow','jelly','coffee','rustico','coast'].map(name=>new Promise(resolve=>{const im=new Image();images[name]=im;im.onload=()=>resolve(true);im.onerror=()=>resolve(false);im.src=name==='coast'?'coast.webp':'../level4-flight/assets/'+name+'.png';}))).then(result=>{loaded=result.every(Boolean);$('start').disabled=!loaded;if(!loaded)$('help').textContent='Chargement incomplet. Actualise la page pour réessayer.';});
 resize();if($('lang'))$('lang').value=lang;persistLang();label();$('start').disabled=true;const loading=setInterval(()=>{if(loaded){$('start').disabled=false;clearInterval(loading);}},150);
-function frame(now){const dt=Math.min((now-last)/1000,.04);last=now;tick(dt);draw();requestAnimationFrame(frame);}requestAnimationFrame(frame);
+function frame(now){const dt=Math.min((now-last)/1000,.04);last=now;if(S.mode==='playing'){tick(dt);draw();}requestAnimationFrame(frame);}requestAnimationFrame(frame);
 
 // A04: reuse Pause to read a full clue; keep flight and combat unchanged.
 window.hirunduReadQuestion = (clue) => {

@@ -16,7 +16,7 @@
   get('actionSound').checked=read('hirundu_action_sound_v1','off')==='on';
   get('actionEffects').checked=read('hirundu_action_effects_v1','on')==='on';
   get('flightGuide').hidden=read('hirundu_tutorial_flight_v1','')!=='';
-  function labels(){const c=text();['actionEffectsLabel','actionSoundLabel','testActionSound','replayGuide'].forEach((id,i)=>get(id).textContent=c[i]);get('guideText').textContent=`${guideStep+1}/3 · ${c[7+guideStep]}`;get('guideNext').textContent=c[guideStep===2?5:4];get('guideSkip').textContent=c[6];}
+  function labels(){const c=text();get('settingsLabel').textContent={fr:'Aide et réglages',it:'Guida e impostazioni',en:'Help and settings',es:'Ayuda y ajustes'}[document.documentElement.lang]||'Help and settings';['actionEffectsLabel','actionSoundLabel','testActionSound','replayGuide'].forEach((id,i)=>get(id).textContent=c[i]);get('guideText').textContent=`${guideStep+1}/3 · ${c[7+guideStep]}`;get('guideNext').textContent=c[guideStep===2?5:4];get('guideSkip').textContent=c[6];}
   function silence(){audioGeneration++;voices.forEach(v=>{try{v.stop();}catch{}});voices=[];}
   function clear(){fx=null;status.textContent='';animations.forEach(a=>a.cancel());animations=[];silence();}
   async function unlock(){

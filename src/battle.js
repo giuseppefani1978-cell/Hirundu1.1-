@@ -37,9 +37,9 @@ const BTL = {
   FLAP_VY: -560,
   DIVE_VY: 620,
   FLAP_COOLDOWN_MS: 180,
-  H_RESPONSE: 8.5,
-  H_RELEASE: 5.5,
-  V_RESPONSE: 8,
+  H_RESPONSE: 12,
+  H_RELEASE: 10,
+  V_RESPONSE: 10,
   FLIGHT_ASSIST_MS: 210,
   DODGE_RESPONSE: 18,
   BOSS_SAFE_X: 150,
@@ -245,6 +245,7 @@ function __persistUnlocksForFoe(foeType){
 
 function _onBattlePause(event){
   const paused = !!event?.detail?.paused;
+  if (paused) for(const key in state.input) state.input[key]=false;
   try {
     if (paused) state.musicBattle?.pause();
     else if (state.active) state.musicBattle?.play().catch(()=>{});
@@ -700,7 +701,7 @@ export function tickBattle(dt){
 export function renderBattle(ctx, _view, sprites){
   // Backing pixels can use a capped DPR on iOS. Clear the complete physical
   // surface first, then draw the game in logical viewport units.
-  const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const dpr = _view?.dw ? ctx.canvas.width/_view.dw : Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
   const { ox, oy, dw, dh } = _view || {ox:0,oy:0,dw:ctx.canvas.width/dpr,dh:ctx.canvas.height/dpr};
   ctx.save();
   ctx.setTransform(1,0,0,1,0,0);
@@ -724,10 +725,8 @@ export function renderBattle(ctx, _view, sprites){
   // Shake hit
   if (effectsOn() && state.shakeT > 0) {
     const a = Math.min(1, state.shakeT / BTL.HIT_SHAKE_MAX_S);
-    const mag = 6 * a;
-    const sx = (Math.random()*2 - 1) * mag;
-    const sy = (Math.random()*2 - 1) * mag;
-    ctx.translate(sx, sy);
+    const mag = 2.8 * a;
+    ctx.translate(Math.sin(renderNow*.052)*mag, Math.cos(renderNow*.041)*mag*.7);
   }
 
   // Fond
@@ -738,7 +737,7 @@ export function renderBattle(ctx, _view, sprites){
     const rh = img.naturalHeight * scale;
     const dx = (w - rw) / 2;
     const dy = (h - rh) / 2;
-    ctx.drawImage(img, dx, dy, rw, rh);
+    if (!window.HirunduArena?.(ctx,img,w,h,dpr)) ctx.drawImage(img, dx, dy, rw, rh);
   } else {
     ctx.fillStyle = '#0f1e2d'; ctx.fillRect(0,0,w,h);
     ctx.fillStyle = '#1d3b5a';
@@ -1438,14 +1437,28 @@ function _ensureBattleUI(show){
       if (on === true && act === 'spc') state.input.spc = true;
     };
 
+    // Pointer capture keeps attacks independent of the movement thumb.
+    const activePointers=new Map();
+    const release=e=>{
+      const act=activePointers.get(e.pointerId);
+      if(!act)return;
+      activePointers.delete(e.pointerId);
+      if(![...activePointers.values()].includes(act))press(act,false);
+    };
     root.querySelectorAll('.__padbtn').forEach(b=>{
-      const act = b.dataset.act;
-      b.addEventListener('touchstart', e=>{ e.preventDefault(); press(act, true); }, {passive:false});
-      b.addEventListener('touchend',   e=>{ e.preventDefault(); press(act, false); }, {passive:false});
-      b.addEventListener('mousedown',  e=>{ e.preventDefault(); press(act, true); });
-      b.addEventListener('mouseup',    e=>{ e.preventDefault(); press(act, false); });
-      b.addEventListener('mouseleave', ()=>{ press(act, false); });
-      b.addEventListener('click',      e=>{ e.preventDefault(); });
+      const act=b.dataset.act;
+      b.addEventListener('pointerdown',e=>{
+        if(e.button!==0||isGamePaused())return;
+        e.preventDefault();
+        activePointers.set(e.pointerId,act);
+        try{b.setPointerCapture(e.pointerId)}catch{}
+        press(act,true);
+      });
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,release);
+      b.addEventListener('click',e=>{
+        e.preventDefault();
+        if(e.detail===0&&!isGamePaused()){press(act,true);press(act,false)}
+      });
     });
 
     // références UI

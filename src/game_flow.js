@@ -131,13 +131,13 @@ function installInterruptionWatch() {
   });
 }
 
+let endTransition;
 function pulsePhaseTransition(phase) {
   if (typeof document === 'undefined') return;
-  document.body.classList.remove('game-phase-transition');
-  void document.body.offsetWidth;
+  window.clearTimeout(endTransition);
   document.body.dataset.transitionTo = phase;
   document.body.classList.add('game-phase-transition');
-  window.setTimeout(() => document.body.classList.remove('game-phase-transition'), 360);
+  endTransition=window.setTimeout(() => document.body.classList.remove('game-phase-transition'), 180);
 }
 
 export function setGameFlowPhase(phase, detail = {}) {
