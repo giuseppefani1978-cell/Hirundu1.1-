@@ -1,4 +1,5 @@
-import { paintIsland, paintBeacon } from '../../legacy/salentoArt.js';
+import { paintCrow, loadWings } from '../../legacy/flightArt.js';
+import { huntSpace, islandLayer, paintBurst, paintBeacon } from '../../legacy/salentoArt.js';
 import { mountClassicExperience, actionSoundsEnabled } from '../../legacy/classicExperience.js';
 import { bootReboundLevel3 } from './reboundLevel3.js';
 import { copy } from '../../ui/copy.js';
@@ -63,11 +64,7 @@ function computeMapViewport(canvasW, canvasH, mapW, mapH, fitWidth = false){
 }
 
 function computeStandardClassicViewport(canvasW, canvasH, mapW, mapH){
-  const side = Math.min(12, canvasW * 0.035);
-  const availW = Math.max(1, canvasW - side * 2);
-  const top = Math.min(120, canvasH * 0.2);
-  const bottom = Math.min(160, canvasH * 0.25);
-  const availH = Math.max(1, canvasH - bottom - top);
+  const { top, availW, availH } = huntSpace(canvasW, canvasH, 6);
   const baseScale = Math.min(availW / mapW, availH / mapH);
   const scale = Math.min(baseScale * 1.04, availW / mapW);
   const dw = mapW * scale, dh = mapH * scale;
@@ -280,18 +277,23 @@ export function boot(options = {}){
   jellyImg.src  = ASSETS.JELLY_URL;
 
   // ===== Canvas sizing =====
+  loadWings();
+  const paintIsland = islandLayer();
+  let burst = null;
   let W = 0, H = 0, dpr = 1;
   function resizeCanvasHard() {
     try { window.scrollTo(0,0); requestAnimationFrame(()=>window.scrollTo(0,0)); } catch {}
   }
   function resize(){
+    // The battle renderer owns the shared canvas during rotation.
+    if (document.body.classList.contains('mode-battle')) return;
     const vp = window.visualViewport;
     W = Math.round(vp?.width  || window.innerWidth  || document.documentElement.clientWidth  || 360);
     H = Math.round(vp?.height || window.innerHeight || document.documentElement.clientHeight || 640);
 
     dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-    canvas.width  = Math.max(1, Math.floor(W * dpr));
-    canvas.height = Math.max(1, Math.floor(H * dpr));
+    if (canvas.width !== Math.floor(W*dpr)) canvas.width = Math.max(1, Math.floor(W*dpr));
+    if (canvas.height !== Math.floor(H*dpr)) canvas.height = Math.max(1, Math.floor(H*dpr));
     canvas.style.width  = W + 'px';
     canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -334,7 +336,7 @@ export function boot(options = {}){
   };
   session.listen(window, LANGUAGE_EVENT, refreshLanguageUI);
 
-  function queueNextAsk(delayMs = 1200){
+  function queueNextAsk(delayMs = 520){
     if (askTimer) { clearTimeout(askTimer); askTimer = 0; }
     questionReady = false;
     targetEntryReady = false;
@@ -482,19 +484,17 @@ export function boot(options = {}){
 
     const title = won ? copy.won : copy.defeat;
     const baseLines = [
-      `${title}`,
-      `Score: ${total} (Feuilles: +${leavesPicked*SCORE.STAR}, Bonus: +${bonusScore}, Coups: ${hits*SCORE.HIT}${won?`, Win: +${SCORE.WIN}`:''})`,
-      `Bonus: ${pickedCounts.pasticciotto||0} Pasticciotto · ${pickedCounts.rustico||0} Rustico · ${pickedCounts.caffe||0} Caffè`,
-      `Temps: ${fmtTime(entry.time)}`,
-      ``,
-      `👉 Consulte le Hall of Fame depuis la page Bonus.`
+      title,
+      `${copy.points} · ${total}`,
+      `${inventoryLabel()} · ${leavesPicked}/10`,
+      `${copy.bonusDetail} · ☕ ${pickedCounts.caffe||0} · 🥟 ${pickedCounts.rustico||0} · 🍩 ${pickedCounts.pasticciotto||0}`,
+      `${copy.hits} · ${hits}   ${copy.time} · ${fmtTime(entry.time)}`
     ];
-    if(regional) baseLines.splice(0,baseLines.length,title,`${copy.points}: ${total}`,`${inventoryLabel()}: ${leavesPicked}/10`,`${copy.hits}: ${hits}`,`${copy.time}: ${fmtTime(entry.time)}`);
     ui.showSuccess(baseLines.join('\n'));
     ui.showReplay(true);
 
     if (won) {
-      const winMsg = (t.level3?.bonus_unlocked || 'BONUS débloqué !');
+      const winMsg = copy.unlocked;
       ui.showSuccess([...baseLines, `🌟 ${winMsg}`].join('\n'));
       try { ensureBonusQuickLinkInHud(); } catch {}
     }
@@ -502,7 +502,7 @@ export function boot(options = {}){
 
   // ---------- Game loop ----------
   function draw(ts){
-    if(!running || !session.active) return;
+    if(!running || !session.active || mode==='battle_intro' || mode==='battle') return;
     if (document.hidden || isGamePaused()) { lastTS = 0; requestAnimationFrame(draw); return; }
 
     if(ts){
@@ -526,12 +526,12 @@ export function boot(options = {}){
       ? computeStandardClassicViewport(W, H, mw, mh)
       : computeMapViewport(W, H, mw, mh, Boolean(regional));
 
-    const ctx2 = canvas.getContext('2d');
+    const ctx2 = ctx;
     ctx2.clearRect(0,0,W,H);
 
     // Fond carte
     if (mapImg.complete && mapImg.naturalWidth){
-      paintIsland(ctx2, mapImg, ox, oy, dw, dh, W, H);
+      paintIsland(ctx2, mapImg, ox, oy, dw, dh, W, H, dpr);
     } else {
       ctx2.fillStyle = '#bfe2f8';
       ctx2.fillRect(ox, oy, dw || W, dh || (H - UI_CONST.TOP - UI_CONST.BOTTOM));
@@ -586,6 +586,7 @@ export function boot(options = {}){
     }
 
     if (mode === 'play') {
+      paintBurst(ctx2, burst, performance.now(), ox, oy, dw, dh);
       drawAnimatedBird(ctx2, birdImg, bx, by, bw, player, performance.now(), sx, sy);
     }
 
@@ -617,9 +618,10 @@ export function boot(options = {}){
           radiusPx: targetRadiusPx,
         });
         if (onTarget){
-          collectLockUntil = now + 900;
+          collectLockUntil = now + 520;
           questionReady = false;
           targetEntryReady = false;
+          burst = {x:p.x, y:p.y, time:now};
           collected.add(p.key);
           ui.updateScore(collected.size, LEAVES_TARGET);
           renderInventory(collected.size, LEAVES_TARGET);
@@ -635,7 +637,7 @@ export function boot(options = {}){
           if (currentIdx === QUEST.length){
             enterBattleFlow();
           } else {
-            queueNextAsk(1200);
+            queueNextAsk();
           }
         }
       }
@@ -645,28 +647,20 @@ export function boot(options = {}){
       renderWin(ctx2, {ox, oy, dw, dh}, { birdImg, spiderImg }, winFx);
     }
 
-    requestAnimationFrame(draw);
+    if (running) requestAnimationFrame(draw);
   }
 
   // ---------- Battle flow ----------
   function enterBattleFlow(){
     setGameFlowPhase(FLOW_PHASES.BATTLE_INTRO, { level: levelId, boss: regional?.bossName || 'Lecce' });
     mode = 'battle_intro';
+    running = false;
+    ctx.clearRect(0,0,W,H);
+    document.getElementById('tarTop')?.classList.remove('show');
     ui.showTouch(false);
 
     if (askTimer) { clearTimeout(askTimer); askTimer = 0; }
 
-    try {
-      const bdText  = document.getElementById('bdText');
-      const bdTitle = document.getElementById('bdTitle');
-      const tar     = document.getElementById('tarTop');
-      if (bdText && bdTitle && tar) {
-        bdTitle.textContent = `${copy.battle} · ${regional?.bossName || 'Lecce'}`;
-        bdText.textContent  = copy.battleHint;
-        tar.classList.add('show');
-        setTimeout(()=> tar.classList.remove('show'), 2200);
-      }
-    } catch {}
 
     cleanupIntro = startBattleIntro({
       level: levelId,
@@ -676,8 +670,8 @@ export function boot(options = {}){
       title: `⚔️ ${copy.battle} · ${regional?.bossName || 'Lecce'}`,
       collectibleLabel: regional ? inventoryLabel : undefined,
       collectibleIcon: regional ? collectibleIcon : undefined,
-      subtitle: copy.battleHint,
-      startLabel: copy.fight,
+      subtitle: () => copy.battleHint,
+      startLabel: () => copy.fight,
       ammo: {
         pasticciotto: pickedCounts.pasticciotto|0,
         rustico:      pickedCounts.rustico|0,
@@ -721,7 +715,8 @@ export function boot(options = {}){
           if (!session.active) return;
           document.body.classList.remove('mode-battle');
           mode = 'win';
-          running = true;
+          resize();
+            running = true;
           requestAnimationFrame(draw);
           triggerWin();
         },
@@ -751,6 +746,7 @@ export function boot(options = {}){
           if (!session.active) return;
             document.body.classList.remove('mode-battle');
             mode = 'win';
+            resize();
             running = true;
             requestAnimationFrame(draw);
             triggerWin();
@@ -935,6 +931,8 @@ export function boot(options = {}){
     }
   }
   function resetGame(){
+    resize();
+    burst = null;
     collected = new Set();
     QUEST = shuffle(places);
     currentIdx = 0;
@@ -1096,11 +1094,10 @@ function drawEnemies(ctx, enemies, bounds, sprites){
         ctx.fillRect(x-18,y,36,8);
       }
     } else {
-      const ang = Math.atan2(e.vy, e.vx);
-      ctx.translate(x,y); ctx.rotate(ang);
       if (crowImg.complete && crowImg.naturalWidth){
-        ctx.drawImage(crowImg, -SIZE/2, -SIZE/2, SIZE, SIZE);
+        paintCrow(ctx, crowImg, x, y, SIZE, e, now);
       } else {
+        ctx.translate(x,y);
         ctx.fillStyle='#242424';
         ctx.beginPath(); ctx.moveTo(-20,0); ctx.lineTo(10,-8); ctx.lineTo(10,8); ctx.closePath(); ctx.fill();
         ctx.beginPath(); ctx.ellipse(-6,0,10,6,0,0,Math.PI*2); ctx.fill();

@@ -1,3 +1,4 @@
+import { effectsOn, paintWings, refreshEffects, wingPose } from './flightArt.js';
 // Own every timer, animation and event listener of one mounted hunt.
 export function createLevelSession() {
   let active = true;
@@ -43,6 +44,23 @@ export function createLevelSession() {
 // V9.5: acceleration/deceleration replaces the old on/off movement.
 export function setupHuntControls(player, getSpeed, canMove, session) {
   const held = new Map();
+  session.listen(document, 'change', refreshEffects);
+  session.listen(window, 'hirundu:comfort', refreshEffects);
+  session.listen(window, 'hirundu:pause', refreshEffects);
+  // Keep the same four buttons. A continuous thumb slide can steer between them.
+  let centre;
+  const pad = document.querySelector?.('#touch .dpad');
+  if (pad) session.listen(window, 'pointermove', (e) => {
+    if (!centre || !held.has(e.pointerId)) return;
+    const dx=e.clientX-centre.x, dy=e.clientY-centre.y;
+    const r=Math.hypot(dx,dy);
+    if (r > centre.radius*1.8 || r<10) {
+      held.set(e.pointerId,[0,0]);
+      return;
+    }
+    const a=Math.round(Math.atan2(dy,dx)*4/Math.PI)*Math.PI/4;
+    held.set(e.pointerId,[Math.round(Math.cos(a)),Math.round(Math.sin(a))]);
+  }, {passive:true});
   const keys = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] };
   let vx = 0;
   let vy = 0;
@@ -74,6 +92,10 @@ export function setupHuntControls(player, getSpeed, canMove, session) {
       // Do not rely on pointer capture on iOS Safari: global release listeners below
       // are deliberately the source of truth so a missed button-level pointerup
       // can never leave one direction latched.
+      if (pad) {
+        const box=pad.getBoundingClientRect();
+        centre={x:box.left+box.width/2,y:box.top+box.height/2,radius:box.width/2};
+      }
       held.set(event.pointerId, [Number(el.dataset.dx), Number(el.dataset.dy)]);
     }, { passive: false });
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -113,7 +135,8 @@ export function setupHuntControls(player, getSpeed, canMove, session) {
     const targetY = length ? dy / length : 0;
 
     // Responsive on press, softer on release: still arcade-like but no hard step.
-    const response = length ? 12 : 8;
+    const turning = length && (vx*targetX + vy*targetY < 0 || Math.abs(vx*targetY - vy*targetX) > .3);
+    const response = turning ? 23 : length ? 12 : 8;
     const decay = Math.exp(-response * dt);
     const oldVx = vx;
     const oldVy = vy;
@@ -140,29 +163,34 @@ export function setupHuntControls(player, getSpeed, canMove, session) {
   };
 }
 
-// Gives one static PNG a subtle sense of wingbeats without requiring a sprite sheet.
+// Phase is integrated across speed changes so that turning never skips wing poses.
 export function drawAnimatedBird(ctx, image, x, y, size, player, now = performance.now(), shakeX = 0, shakeY = 0) {
-  const mx = Number(player?._motionX) || 0;
-  const my = Number(player?._motionY) || 0;
-  const motion = Math.min(1, Number(player?._motionSpeed) || Math.hypot(mx, my));
-  const period = motion > 0.15 ? 74 : 118;
-  const flap = Math.sin(now / period);
-  const bob = Math.sin(now / (motion > 0.15 ? 105 : 155)) * (1.2 + motion * 1.5);
-  const scaleY = 0.95 + flap * (0.045 + motion * 0.025);
-  const scaleX = 1.015 - flap * 0.018;
-  const tilt = Math.max(-0.15, Math.min(0.15, my * 0.10 + mx * 0.035));
-
+  const mx=player._motionX||0, my=player._motionY||0;
+  const motion=player._motionSpeed||0;
+  const dt=Math.max(0, Math.min(60, now-(player._wingTick??now)));
+  player._wingTick=now;
+  player._wingTime=((player._wingTime||0) + dt*(2.45+motion*1.65))%1000;
+  if (Math.abs(mx)>.08) player._wingFacing=Math.sign(mx);
+  const fx=effectsOn();
+  const facing=player._wingFacing||1;
+  const bob=fx?Math.sin(now*.012)*1.6:0;
   ctx.save();
-  ctx.translate(x + shakeX, y + shakeY + bob);
-  ctx.rotate(tilt);
-  ctx.scale(scaleX, scaleY);
-  if (image?.complete && image.naturalWidth) {
-    ctx.drawImage(image, -size / 2, -size / 2, size, size);
-  } else {
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(0, 0, size * 0.35, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.translate(x+shakeX,y+shakeY+bob);
+  ctx.scale(facing,1);
+  if (fx) ctx.rotate(my*.21);
+  if (fx && motion>.42) {
+    ctx.strokeStyle='#e3ffff';
+    ctx.lineWidth=1.6;
+    ctx.lineCap='round';
+    for(let i=0;i<3;i++){
+      const u=(now/420+i/3)%1;
+      const tx=-size*.32-u*size*.48,ty=6+Math.sin(i*3.8)*7-my*u*13;
+      ctx.globalAlpha=(1-u)*motion*.68;
+      ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-8,ty-my*3);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
   }
+  if (image?.naturalWidth) paintWings(ctx,image,size,size,wingPose(player._wingTime,1));
+  else {ctx.fillStyle='#ffcb26';ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();}
   ctx.restore();
 }

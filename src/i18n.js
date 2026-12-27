@@ -18,8 +18,8 @@ export const I18N = {
     hud: {
       leaves: "Feuilles",
     },
-    ask: (info) => `Dis-moi, où est ${info} ?`,
-    success: (name) => `Bravo, c’est exactement ça : ${name} !`,
+    ask: (info) => `Où trouver ${info} ?`,
+    success: (name) => `Bravo ! ${name}`,
     errTitle: "⚠️ Problème d’assets",
     mapNotLoaded: (url)=>`Carte non chargée : ${url}`,
     assetMissing: (who,url)=>`• ${who} introuvable : "${url}"`,
@@ -29,7 +29,7 @@ export const I18N = {
       title: "Les Soleils du Salento",
       subtitle: "Collecte les 10 soleils et découvre 10 nouveaux lieux du Salento.",
       hudLabel: "Soleils",
-      ask: (info) => `Où est ${info} ?`,
+      ask: (info) => `Où trouver ${info} ?`,
       win: "Bravo ! Victoire ✨"
     },
 
@@ -58,8 +58,8 @@ export const I18N = {
     hud: {
       leaves: "Foglie",
     },
-    ask: (info) => `Dimmi, dov’è ${info}?`,
-    success: (name) => `Bravissimo, è proprio ${name}!`,
+    ask: (info) => `Dove puoi trovare ${info}?`,
+    success: (name) => `Esatto! ${name}`,
     errTitle: "⚠️ Problema con le risorse",
     mapNotLoaded: (url)=>`Mappa non caricata: ${url}`,
     assetMissing: (who,url)=>`• ${who} non trovato: "${url}"`,
@@ -69,7 +69,7 @@ export const I18N = {
       title: "I Soli del Salento",
       subtitle: "Raccogli i 10 soli e scopri 10 nuovi luoghi del Salento.",
       hudLabel: "Soli",
-      ask: (info) => `Dov’è ${info}?`,
+      ask: (info) => `Dove puoi trovare ${info}?`,
       win: "Bravissimo! Vittoria ✨"
     },
 
@@ -98,8 +98,8 @@ export const I18N = {
     hud: {
       leaves: "Hojas",
     },
-    ask: (info) => `Dime, ¿dónde está ${info}?`,
-    success: (name) => `¡Bien hecho! Es exactamente: ${name}.`,
+    ask: (info) => `¿Dónde puedes encontrar ${info}?`,
+    success: (name) => `¡Bien hecho! ${name}`,
     errTitle: "⚠️ Problema de recursos",
     mapNotLoaded: (url)=>`Mapa no cargado: ${url}`,
     assetMissing: (who,url)=>`• ${who} no encontrado: "${url}"`,
@@ -109,7 +109,7 @@ export const I18N = {
       title: "Los Soles del Salento",
       subtitle: "Recoge 10 soles y descubre 10 nuevos lugares del Salento.",
       hudLabel: "Soles",
-      ask: (info) => `¿Dónde está ${info}?`,
+      ask: (info) => `¿Dónde puedes encontrar ${info}?`,
       win: "¡Bravo! Victoria ✨"
     },
 
@@ -138,8 +138,8 @@ export const I18N = {
     hud: {
       leaves: "Leaves",
     },
-    ask: (info) => `Tell me, where is ${info}?`,
-    success: (name) => `Great, that’s exactly it: ${name}!`,
+    ask: (info) => `Where can you find ${info}?`,
+    success: (name) => `Well done! ${name}`,
     errTitle: "⚠️ Asset issue",
     mapNotLoaded: (url)=>`Map not loaded: ${url}`,
     assetMissing: (who,url)=>`• ${who} missing: "${url}"`,
@@ -149,7 +149,7 @@ export const I18N = {
       title: "Salento’s Suns",
       subtitle: "Collect 10 suns and discover 10 new places in Salento.",
       hudLabel: "Suns",
-      ask: (info) => `Where is ${info}?`,
+      ask: (info) => `Where can you find ${info}?`,
       win: "Great! Victory ✨"
     },
 
@@ -362,7 +362,7 @@ export function setLang(langCode){
   const alias = LOCALE_ALIASES[lc] || lc.split("-")[0];
   const final = SUPPORTED.includes(alias) ? alias : "en";
   LANG = final;
-  try { localStorage.setItem("__lang__", final); syncDurableProgress(); } catch {}
+  try { localStorage.setItem("__lang__", final); localStorage.setItem("hirundu_arcade_language", final); syncDurableProgress(); } catch {}
   if (typeof document !== "undefined") document.documentElement.lang = final;
   try {
     const url = new URL(location.href);

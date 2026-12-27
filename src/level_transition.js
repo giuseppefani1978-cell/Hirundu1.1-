@@ -1,3 +1,4 @@
+import { copy } from './ui/copy.js';
 const STORAGE_KEY = '__level_transition_v1__';
 
 function isBrowser() {
@@ -122,11 +123,11 @@ export function prepareLevelIntro(config) {
 
   const queued = consumeLevelTransition(level);
   const finalTheme = queued?.theme ?? theme ?? null;
-  const finalBadge = badge ?? (level ? `Niveau ${level}` : '');
+  const finalBadge = badge ?? (level ? `${copy.level} ${level}` : '');
   const finalSubtitle = subtitle ?? '';
   const finalDescription = description ?? '';
   const finalFootnote = footnote ?? '';
-  const finalStartLabel = startLabel ?? '▶︎ Lancer la chasse';
+  const finalStartLabel = startLabel ?? `▶︎ ${copy.start}`;
   const finalAccent = queued?.accentColor ?? accentColor ?? null;
   const finalHighlight = highlight;
 

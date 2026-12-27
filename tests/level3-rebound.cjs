@@ -19,6 +19,8 @@ run('launch();hitTarget(state.targets.find(t=>t.id!==active()))');assert.equal(r
 assert.ok(element('question').textContent.includes(element('question').textContent.split(' ')[0]),'wrong-target feedback is shown in Tarantula bubble');
 assert.ok(run('state.speech')>0,'Tarantula feedback has a short speech timer');
 const wrongBubble=element('question').textContent;run('step(2.3)');assert.notEqual(element('question').textContent,wrongBubble,'original question returns after Tarantula feedback');
+// Isolate the 10 x 100 target score. Random food adds 20 and is tested separately below.
+run('state.bonuses=[];state.spawnIn=100;state.enemyIn=100');
 for(let round=0;round<10;round++){
  assert.equal(run('state.round'),round);assert.equal(run('new Set(state.targets.map(t=>t.id)).size'),3);
  assert.equal(run('state.targets.filter(t=>t.id===active()).length'),1);

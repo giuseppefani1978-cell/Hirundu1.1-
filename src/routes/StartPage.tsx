@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import TestShortcuts from '../ui/TestShortcuts';
 import { copy } from '../ui/copy.js';
@@ -21,6 +21,18 @@ function PlayerHome() {
   const menu = useRef<HTMLDialogElement>(null);
   const { progress } = useBonusProgress();
   const { completed, current, complete } = journeyState(progress);
+  // Warm the next route while the player reads the home screen.
+  const nextId=current?.id;
+  useEffect(() => {
+    const timer=window.setTimeout(() => {
+      void import('./JourneyPage').catch(()=>undefined);
+      if (nextId) {
+        void import('./LegacyLevelPage').catch(()=>undefined);
+        void import('../legacy/bootLevel').then(m=>m.preloadLegacyLevel(nextId)).catch(()=>undefined);
+      }
+    }, 140);
+    return () => window.clearTimeout(timer);
+  }, [nextId]);
   const words = journeyCopy();
   const ui = labels();
   const play = current ? (completed ? ui.resume : ui.play) : ui.again;

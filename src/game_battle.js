@@ -75,12 +75,15 @@ export function computeBattleViewportBottom(W, H, { sideExtra = 0, bottomExtra =
   return { ox, oy, dw, dh };
 }
 
+let viewport = null;
 function _sizeCanvas() {
   if (!_canvas) return;
   // Mesurer la taille réelle affichée (après CSS .mode-battle / fixed / 100dvh)
-  const rect = _canvas.getBoundingClientRect();
-  const cssW = Math.max(1, Math.round(rect.width));
-  const cssH = Math.max(1, Math.round(rect.height));
+  const cssW = Math.max(1, Math.round(window.visualViewport?.width || window.innerWidth));
+  const cssH = Math.max(1, Math.round(window.visualViewport?.height || window.innerHeight));
+  viewport = { ox:0, oy:0, dw:cssW, dh:cssH };
+  _canvas.style.width = cssW+'px';
+  _canvas.style.height = cssH+'px';
   const dpr  = _pickDPR(); // (1..2) chez toi
 
   // Backing store = CSS * DPR (pour un rendu net)
@@ -166,14 +169,7 @@ function _loop(ts) {
   tickBattle(dt, _ctx);
 
   // viewport bas-centré, collé au bas de l’écran
-  const rect = _canvas.getBoundingClientRect();
-  const W = Math.max(1, Math.round(rect.width));
-  const H = Math.max(1, Math.round(rect.height));
-  // viewport plein écran sans bandes
-const vp = { ox:0, oy:0, dw:W, dh:H };
-
-  // One render per animation frame. Rendering twice created needless GPU/CPU work.
-  renderBattle(_ctx, vp, _sprites);
+  if (_canvas && _ctx && viewport) renderBattle(_ctx, viewport, _sprites);
 }
 
 // ------------------------------------------------------------------

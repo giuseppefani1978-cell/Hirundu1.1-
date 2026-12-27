@@ -79,11 +79,14 @@ export function computeBattleViewportBottom(W, H, { sideExtra = 0, bottomExtra =
   return { ox, oy, dw, dh };
 }
 
+let viewport = null;
 function _sizeCanvas() {
   if (!_canvas) return;
-  const rect = _canvas.getBoundingClientRect();
-  const cssW = Math.max(1, Math.round(rect.width));
-  const cssH = Math.max(1, Math.round(rect.height));
+  const cssW = Math.max(1, Math.round(window.visualViewport?.width || window.innerWidth));
+  const cssH = Math.max(1, Math.round(window.visualViewport?.height || window.innerHeight));
+  viewport = { ox:0, oy:0, dw:cssW, dh:cssH };
+  _canvas.style.width = cssW+'px';
+  _canvas.style.height = cssH+'px';
   const dpr  = _pickDPR();
 
   const pxW = Math.max(1, Math.floor(cssW * dpr));
@@ -105,6 +108,10 @@ function _onResize() {
 // ---------------------------
 // Chargement des sprites
 // ---------------------------
+let preload;
+export function preloadBattleAssets() {
+  return preload ??= _loadSprites();
+}
 function _loadSprites() {
   return new Promise((resolve) => {
     const birdImg         = new Image();
@@ -156,12 +163,7 @@ function _loop(ts) {
 
   tickBattle(dt, _ctx);
 
-  const rect = _canvas.getBoundingClientRect();
-  const W = Math.max(1, Math.round(rect.width));
-  const H = Math.max(1, Math.round(rect.height));
-
-  const vp = { ox:0, oy:0, dw:W, dh:H };
-  renderBattle(_ctx, vp, _sprites);
+  if (_canvas && _ctx && viewport) renderBattle(_ctx, viewport, _sprites);
 }
 
 // ------------------------------------------------------------------
@@ -225,7 +227,7 @@ export async function startBattleFlow(
   });
 
   setAmmoRaw(ammo || {});
-  _sprites = await _loadSprites();
+  _sprites = await preloadBattleAssets();
   if (generation !== _generation) return;
 
   _onResize();

@@ -80,7 +80,7 @@ const Battle={
   const bob=Math.sin(now/105)*(.9+energy),tilt=Math.max(-.28,Math.min(.28,p.vx/1800+p.vy/2600));
   ctx.save();ctx.globalAlpha=p.inv>0?.65+Math.sin(d.time*40)*.3:1;
   ctx.translate(p.x,p.y-62+bob);ctx.rotate(tilt);
-  if(images.bird?.naturalWidth){
+  if(images.bird?.naturalWidth && !window.HirunduWings?.(0,0,0,130,d.time,0,p.facing<0)){
    if(energy>.18&&Math.abs(flap)>.45&&!matchReducedMotion()){ctx.save();ctx.globalAlpha*=.1+.07*energy;ctx.scale(p.facing*1.01,flap>0?1.07:.9);ctx.drawImage(images.bird,-65,-67,126,134);ctx.restore()}
    ctx.scale(p.facing*sx,sy);ctx.drawImage(images.bird,-63,-67,126,134);
   }ctx.restore();

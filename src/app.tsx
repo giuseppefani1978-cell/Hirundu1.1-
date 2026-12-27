@@ -84,16 +84,22 @@ function ScrollToTop() {
 
 // ---- Fallback UI while lazy chunks load
 function Loading() {
-  return (
-    <div style={{
-      display: "grid",
-      placeItems: "center",
-      height: "100vh",
-      fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
-    }}>
-      <div style={{ opacity: 0.8 }}>{copy.loading}</div>
-    </div>
-  );
+  return <div className="game-loading" role="status">{copy.loading}</div>;
+}
+
+// The standalone flights navigate back to the app to start their battle.
+// This is the same run, so don't replay the launch cinematic in the middle.
+function returningFromFlight(): boolean {
+  if (typeof window === "undefined") return false;
+  const [route, query] = window.location.hash.split("?");
+  const params = new URLSearchParams(query);
+  if (params.get("from") !== "flight" || params.get("test") !== "battle") return false;
+  try {
+    const handoff = JSON.parse(localStorage.getItem("hirundu_flight_handoff_v1") || "null");
+    const age = Date.now() - Number(handoff?.createdAt);
+    return [4,6,8].includes(handoff?.level) && route === "#/level/" + handoff.level &&
+      age >= 0 && age < 600000;
+  } catch { return false; }
 }
 
 export default function App() {
@@ -101,6 +107,13 @@ export default function App() {
   // The opening cinematic is part of each fresh app launch.
   // Do not suppress it with sessionStorage: reopening the PWA should start with the intro.
   const [introComplete, setIntroComplete] = useState(false);
+
+  const [flightReturn] = useState(returningFromFlight);
+  useEffect(() => {
+    if (!flightReturn && window.location.hash.split("?")[0].length <= 2) {
+      void import("./routes/StartPage").catch(() => undefined);
+    }
+  }, [flightReturn]);
 
   const completeIntro = () => {
     setIntroComplete(true);
@@ -123,7 +136,7 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      {!introComplete ? (
+      {!introComplete && !flightReturn ? (
         <StartupIntro onComplete={completeIntro} />
       ) : (
       <HashRouter /* hash routing = compatible GitHub Pages */>

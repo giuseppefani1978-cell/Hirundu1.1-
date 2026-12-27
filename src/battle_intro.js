@@ -9,7 +9,7 @@ import {
 
 // Battle intro is an intentional orientation gate:
 // hunt = portrait, battle = landscape on mobile.
-// It stays visually connected to the hunt by keeping the game canvas visible.
+// Cover the hunt before the viewport starts rotating.
 export function startBattleIntro({
   ammo = {},
   onProceed,
@@ -52,6 +52,7 @@ export function startBattleIntro({
   if (backdrop) {
     const png = String(backdrop).replace(/"/g, '%22');
     const webp = /\.png$/i.test(png) ? png.replace(/\.png$/i, '.webp') : png;
+    scrim.style.backgroundImage = `linear-gradient(180deg,#032751aa,#001c42e8),url("${webp}")`;
     visual.style.backgroundImage = `linear-gradient(180deg,rgba(10,18,32,.12),rgba(10,18,32,.72)),image-set(url("${webp}") type("image/webp"), url("${png}") type("image/png"))`;
   }
 
@@ -166,7 +167,7 @@ export function startBattleIntro({
 
     // If the player already tapped "Fight" in portrait, enter the battle as
     // soon as Android reports the landscape viewport.
-    if (armedForLandscape && matches && !rotationRequestPending && !cleaned) {
+    if (armedForLandscape && matches && !cleaned) {
       window.setTimeout(enterBattle, 0);
     }
   });
@@ -200,7 +201,7 @@ export function startBattleIntro({
   }
 
   function enterBattle() {
-    if (cleaned) return;
+    if (cleaned || (isMobile && !orientationMatches('landscape'))) return;
     armedForLandscape = false;
     setGameFlowPhase(FLOW_PHASES.BATTLE, { level, boss });
     cleanup({ animate: true });
@@ -226,7 +227,7 @@ export function startBattleIntro({
     } catch {}
 
     // Give Android/browser chrome a short time to resize the visual viewport.
-    for (const delay of [0, 120, 280, 600]) {
+    for (const delay of [0, 75, 120]) {
       if (delay) await new Promise(resolve => window.setTimeout(resolve, delay));
       if (orientationMatches('landscape')) return true;
     }

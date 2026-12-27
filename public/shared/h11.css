@@ -401,3 +401,103 @@ body .battle-transition.is-landscape-ready .battle-transition__orientation-statu
 #root .game-guide__card {background:var(--h-sea);border:2px solid #faca58;box-shadow:var(--h-rim)}
 #root .game-guide__icon {background:var(--h-sun);color:var(--h-ink)}
 #root .game-guide__card :is(p,li) {color:#fff8df}
+
+/* H12 — leave the island unobstructed when a browser toolbar reduces play height. */
+@media (max-aspect-ratio:1/1) and (min-aspect-ratio:1/2) {
+  #root .game #touch {left:calc(10px + var(--safe-left));right:auto;transform:none;bottom:calc(10px + var(--safe-bottom))}
+  #root .game #touch .dpad {--side:clamp(44px,6.1dvh,52px)}
+}
+#root .game #touch .btn {transition:background .08s,transform .075s}
+#root #touch .btn:active {background:var(--h-sun)!important;color:var(--h-ink)!important}
+#root #touch .btn:active::after {background:var(--h-ink)}
+body[data-game-phase="battle-intro"] #root :is(#c,#tarTop,#touch,#hud,#__score_live),
+body.mode-battle #root :is(#tarTop,#touch,#hud) {visibility:hidden!important;pointer-events:none!important}
+body:is([data-game-phase="battle-intro"],[data-game-phase="battle"]) #root .game {background:#00234b;animation:none!important;transform:none!important;filter:none!important}
+body.mode-battle #root canvas#c {width:100dvw!important;height:100dvh!important;animation:none!important;transform:none!important}
+body #__battle_intro__ .battle-transition__scrim {background-color:#00234b;background-size:cover;background-position:center;backdrop-filter:none}
+body #__battle_intro__ {background:#00234b;transition:opacity .15s ease-out}
+body #__battle_intro__ .battle-transition__orientation-status:not([data-ready=true]) {display:none}
+body #__battle_intro__ .battle-transition__phone {display:inline-block;font-size:24px}
+@keyframes h12-surface {from {opacity:0;transform:translateY(9px) scale(.988)} to {opacity:1;transform:none}}
+@keyframes h12-hint {from {opacity:.55;transform:translateY(4px)} to {opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-reduce-motion=on]) :is(.h10-dock,.hp-phone .h10-play,.game-pause__card,.game-guide__card,.discoveries__hero,#overlayCard,#__battle_intro__ .battle-transition__card) {animation:h12-surface .21s ease-out}
+  html:not([data-reduce-motion=on]) body[data-game-phase=hunt] .bdBubble {animation:h12-hint .16s ease-out}
+  html:not([data-reduce-motion=on]) body #__battle_ui__ button {transition:transform 75ms ease-out}
+}
+body #__battle_intro__.is-landscape-ready .battle-transition__phone {display:none}
+body.hirundu-arkanoid.battle-intro #game {visibility:hidden}
+body.hirundu-arkanoid.battle-intro #arena {background:linear-gradient(#002752aa,#001f48e8),var(--h-view) center/cover}
+body.hirundu-arkanoid.battle-intro #cover {backdrop-filter:none;background:transparent}
+body[data-level-theme=gallipoli] #root #hud .score::before {content:'☀'}
+body[data-level-theme=itria] #root #hud .score::before {content:'◆';color:#84fff4}
+.game-loading {
+  height:100dvh;display:grid;place-content:center;text-align:center;gap:12px;
+  background:linear-gradient(#002858aa,#001942ee),var(--h-view) center/cover;
+  color:#fff9dd;font:21px var(--h-font);
+}
+.game-loading::before {content:'✦';font-size:52px;color:var(--h-gold)}
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-reduce-motion=on]) .game-loading::before {animation:h12-rise .58s alternate infinite ease-in-out}
+  body:is(.hirundu-flight,.hirundu-arkanoid) #cover:not([hidden]) :is(article,.card) {animation:h12-surface .18s ease-out}
+}
+@keyframes h12-rise {from{transform:translateY(3px) rotate(-8deg)}to{transform:translateY(-5px) rotate(8deg)}}
+
+/* These three documents render the entire battle in the arena. Give the
+   orientation screen its own viewport, independent of the portrait header. */
+body.hirundu-arkanoid.battle-intro #app {
+  position:fixed;inset:0;width:100dvw;max-width:none;height:100dvh;
+  display:block;overflow:hidden;transform:none;
+}
+body.hirundu-arkanoid.battle-intro #app>:not(#arena) {visibility:hidden}
+body.hirundu-arkanoid.battle-intro #arena {
+  position:fixed;inset:0;width:100%;height:100%;overflow:auto;transform:none;
+}
+body.hirundu-arkanoid.battle-intro #arena #cover {
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  box-sizing:border-box;overflow:auto;display:flex;align-items:safe center;justify-content:center;
+  padding:10px max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));
+}
+body.hirundu-arkanoid.battle-intro #arena #cover .card {
+  width:min(900px,100%);max-width:100%;max-height:100%;padding:12px 14px 18px;
+  background:var(--h-sea);text-align:center;gap:6px 16px;overflow:auto;
+  color:#fff9dd;align-items:center;
+}
+body.hirundu-arkanoid.battle-intro #arena #cover .card > * {min-width:0;max-width:100%;box-sizing:border-box}
+body.hirundu-arkanoid.battle-intro #arena #cover .card .portrait {display:none!important}
+body.hirundu-arkanoid.battle-intro #arena #cover #cardTitle {
+  font:clamp(20px,6dvh,29px)/1.07 var(--h-font);color:#ffe27a;margin:0;text-shadow:0 2px #00224a;
+}
+body.hirundu-arkanoid.battle-intro #arena #cover #cardText,
+body.hirundu-arkanoid.battle-intro #arena #cover #cardHelp {
+  font:600 13px/1.26 system-ui;color:#fff9dd;margin:0;background:none;padding:0;box-shadow:none;border:0;
+}
+body.hirundu-arkanoid.battle-intro #arena #cover #cardTag {margin:0 auto;padding:4px 10px}
+body.hirundu-arkanoid.battle-intro #arena #cover #orientationPrompt {padding:6px 10px;background:#00254f;color:white;margin:0}
+body.hirundu-arkanoid.battle-intro #arena #cover #orientationPrompt p {font:600 13px/1.22 system-ui;margin:3px 0}
+body.hirundu-arkanoid.battle-intro #arena #cover #battleSupplies {font:700 14px/1.3 system-ui;background:#002957;color:white;padding:5px;margin:0}
+body.hirundu-arkanoid.battle-intro #arena #cover #play {width:100%;margin:1px auto 0;min-height:44px;font:19px/1.1 var(--h-font);padding:10px}
+@media (orientation:landscape) {
+  body.hirundu-arkanoid.battle-intro #arena #cover .card {display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr)}
+  body.hirundu-arkanoid.battle-intro #arena #cover #battlePreview {min-height:0;height:100%;margin:0;border:1px solid #ffc45b}
+  body.hirundu-arkanoid.battle-intro #arena #cover #battlePreview img {max-height:71%;object-fit:contain}
+  body.hirundu-arkanoid.battle-intro #arena #cover #orientationPrompt .rotation-icon {display:none}
+}
+@media (orientation:landscape) and (max-height:395px) {
+  body.hirundu-arkanoid.battle-intro #arena #cover #orientationPrompt p {display:none}
+  body.hirundu-arkanoid.battle-intro #arena #cover #cardHelp {font-size:12px}
+}
+@media (orientation:portrait) {
+  body.hirundu-arkanoid.battle-intro #arena #cover .card {display:flex;flex-direction:column;justify-content:flex-start;gap:10px}
+  body.hirundu-arkanoid.battle-intro #arena #cover #battlePreview {min-height:155px;height:26dvh;width:100%}
+  body.hirundu-arkanoid.battle-intro #arena #cover .card>* {flex-shrink:0}
+}
+@media (orientation:portrait) {
+  body.hirundu-arkanoid.battle-intro #arena #cover #orientationPrompt .rotation-icon {
+    width:auto;height:auto;line-height:1.2;font-size:20px;white-space:nowrap;display:block;
+    position:static;transform:none;animation:none;margin:0 auto 4px;
+  }
+}
+@media (orientation:landscape) and (max-height:345px) {
+  body.hirundu-arkanoid.battle-intro #arena #cover .card {gap:3px 12px;padding:8px 12px 14px}
+}
