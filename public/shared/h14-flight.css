@@ -3,3 +3,25 @@ footer #energy::after{content:"";display:inline-block;width:clamp(34px,11vw,74px
 #flight-flash{position:fixed;left:50%;bottom:22%;opacity:0;transform:translateX(-50%);pointer-events:none;z-index:61;padding:5px 13px;background:#08264bee;border:2px solid currentColor;border-radius:30px;font:900 20px/1.1 system-ui;box-shadow:0 3px 4px #00255852}
 main:has(#cover:not([hidden])) #flight-flash{visibility:hidden}
 #cover[data-screen="lost"] #detail{display:none}
+
+/* The flight engine enables this control once the sprites and coast are ready. */
+body.hirundu-flight #cover #start:disabled {
+  opacity: .7;
+  cursor: progress;
+  filter: saturate(.35);
+}
+body.hirundu-flight #cover #start:disabled::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -.1em;
+  width: .8em;
+  height: .8em;
+  border: .13em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  margin-inline-end: .4em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body.hirundu-flight #cover #start:disabled::before {animation: flight-ready 1s linear infinite}
+}
+@keyframes flight-ready {to {transform: rotate(1turn)}}
